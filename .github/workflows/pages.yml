@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "site/**"
-      - ".github/scripts/colorrb-patch-v27f5w.py"
+      - ".github/scripts/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: pingw33n/OpenRB-338
-          ref: main
+          ref: 3c5f82b1742cbcf90cfac91f9bcf49e910ed4204
           path: upstream
           persist-credentials: false
 
@@ -38,29 +38,73 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo install wasm-bindgen-cli --version 0.2.129 --locked
 
-      - name: Apply COLORRB F5W engine changes
+      - name: Remove upstream demo songs and apply COLORRB engine patches
         working-directory: upstream
-        run: python3 ../.github/scripts/colorrb-patch-v27f5w.py
+        run: |
+          python3 ../.github/scripts/colorrb-strip-upstream-songs.py
+          python3 ../.github/scripts/colorrb-patch-v27b.py
+          python3 ../.github/scripts/colorrb-patch-v27c.py
+          python3 ../.github/scripts/colorrb-patch-v27d.py
+          python3 ../.github/scripts/colorrb-patch-v27e1.py
+          python3 ../.github/scripts/colorrb-patch-v27e2.py
+          python3 ../.github/scripts/colorrb-patch-v27e3.py
+          python3 ../.github/scripts/colorrb-patch-v27e4.py
+          python3 ../.github/scripts/colorrb-patch-v27f1.py
+          python3 ../.github/scripts/colorrb-patch-v27f2.py
+          python3 ../.github/scripts/colorrb-patch-v27f3.py
+          python3 ../.github/scripts/colorrb-patch-v27f4a.py
+          python3 ../.github/scripts/colorrb-patch-v27f4b.py
+          python3 ../.github/scripts/colorrb-patch-v27f4c.py
+          python3 ../.github/scripts/colorrb-patch-v27f5d.py
+          python3 ../.github/scripts/colorrb-patch-v27f5m.py
+          python3 ../.github/scripts/colorrb-patch-v27f5u.py
+          python3 ../.github/scripts/colorrb-patch-v27f5w.py
+
+      - name: Verify the F5W engine API
+        working-directory: upstream
+        run: |
+          grep -Fq 'pub fn set_song_mode' crates/orb-web-demo/src/lib.rs
+          grep -Fq 'pub fn pattern_selections' crates/orb-web-demo/src/lib.rs
+          test "$(grep -Fc 'let song = self.song.as_ref()?;' crates/orb-web-demo/src/lib.rs)" -eq 2
+          ! grep -Fq 'tests/songs/shipped' crates/orb-web-demo/src/lib.rs
 
       - name: Build COLORRB browser engine
         working-directory: upstream
         run: bash scripts/web-demo.sh
 
+      - name: Install RBS generator library
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libvorbis-dev
+
+      - name: Generate original COLORRB test song
+        working-directory: upstream
+        run: |
+          mkdir -p ../site/apps/colorrb/test-fixtures
+          cargo run --locked -p orb-cli -- from-json \
+            ../.github/scripts/colorrb-original-test-song.json \
+            -o ../site/apps/colorrb/test-fixtures/original-test-pattern.rbs
+
       - name: Assemble curated Pages directory
         run: |
           mkdir -p site/apps/colorrb/v27f5w-engine
-          cp -r upstream/target/web-demo/. site/apps/colorrb/v27f5w-engine/
+          mkdir -p site/apps/colorrb/v27f5w-engine/pkg
+          cp upstream/target/web-demo/orb_worklet.wasm site/apps/colorrb/v27f5w-engine/
+          cp upstream/target/web-demo/pkg/orb_web_demo.js site/apps/colorrb/v27f5w-engine/pkg/
+          cp upstream/target/web-demo/pkg/orb_web_demo_bg.wasm site/apps/colorrb/v27f5w-engine/pkg/
           cp upstream/LICENSE site/apps/colorrb/OPENRB-LICENSE
           test -s site/index.html
           test -s site/apps/colorrb/index.html
-          test -s site/apps/colorrb/all-ram-mode.wav
           test -s site/apps/colorrb/v27f5w-engine/pkg/orb_web_demo.js
           test -s site/apps/colorrb/v27f5w-engine/pkg/orb_web_demo_bg.wasm
           test -s site/apps/colorrb/v27f5w-engine/orb_worklet.wasm
           test -s site/apps/colorrb/OPENRB-LICENSE
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+          test -s site/apps/colorrb/test-fixtures/original-test-pattern.rbs
+          test "$(find site/apps/colorrb -type f -iname '*.rbs' | wc -l)" -eq 1
+          if find site/apps/colorrb/v27f5w-engine -type f \( -iname '*.rbs' -o -iname '*.zip' \) -print -quit | grep -q .; then
+            echo "Unexpected song content in the COLORRB runtime" >&2
+            exit 1
+          fi
 
       - name: Upload curated site
         uses: actions/upload-pages-artifact@v3
@@ -68,12 +112,16 @@ jobs:
           path: site
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

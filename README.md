@@ -10,7 +10,7 @@ Open `site/index.html` in a browser. COLORRB also needs the WebAssembly engine g
 
 ## Publish with GitHub Pages
 
-In the repository settings, open **Pages** and set the build and deployment source to **GitHub Actions** if it is not already selected. The workflow at `.github/workflows/pages.yml` publishes only `site/`; it builds the COLORRB F5W runtime from the public OpenRB-338 source and places those generated runtime files beneath `site/apps/colorrb/`.
+In the repository settings, open **Pages** and set the build and deployment source to **GitHub Actions** if it is not already selected. The workflow at `.github/workflows/pages.yml` publishes only `site/`; it builds the COLORRB F5W runtime from OpenRB-338 commit `3c5f82b1742cbcf90cfac91f9bcf49e910ed4204`, the revision used by a successful COLORRB-WEB F5W deployment, and places the required runtime files beneath `site/apps/colorrb/`. It applies the same cumulative patch sequence as that deployment rather than attempting to apply the F5W patch to pristine upstream source.
 
 The workflow deploys on pushes to `main` that change the curated site or its COLORRB build script. It can also be started manually with **Actions → Deploy test portal → Run workflow**.
 
@@ -18,5 +18,5 @@ The workflow deploys on pushes to `main` that change the curated site or its COL
 
 - The portal includes the standalone HTML apps from COLOR-MUSIC-STUDIO, COLORBOX-WEB, COLORFORGE-WEB revision 34, COLORPAD-WEB, and the current COLORRB-WEB F5W page.
 - COLORBOX MIDI and MIDI Demo require desktop Web MIDI support and are not usable on iPhone or iPad.
-- Third-party song archives and demo tracks are intentionally omitted. COLORRB asks the tester to select an `.rbs` file from their device instead.
-- COLORRB's startup recording is the original project recording documented by its source repository. The built engine's upstream license is included with the generated runtime.
+- Commercial song arrangements and archives are intentionally omitted. The build removes OpenRB's shipped songs and generates one short, original RBS test song from JSON. COLORRB always opens in song mode and loads this test song when audio is enabled; the local RBS picker is also available to replace it with a file the tester is permitted to use.
+- The generated runtime's OpenRB license is included with the COLORRB app.

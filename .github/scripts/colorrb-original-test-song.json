@@ -1,0 +1,66 @@
+{
+  "$schema": "https://pingw33n.github.io/OpenRB-338/schema/song-v1.json",
+  "info": {
+    "title": "Original Test Pattern",
+    "text": "A short, original bass and drum pattern for browser testing."
+  },
+  "global": {
+    "mode": "song",
+    "tempo": 120,
+    "shuffle": 0,
+    "loop": {
+      "on": true,
+      "start": "1.1",
+      "end": "5.1"
+    }
+  },
+  "patterns": {
+    "303-1": {
+      "A1": {
+        "length": 16,
+        "shuffle": false,
+        "steps": ["C", ".", "G", ".", "D#", ".", "A#", ".", "C", ".", "G", ".", "D#", ".", "A#", "."]
+      }
+    },
+    "808": {
+      "A1": {
+        "length": 16,
+        "lanes": {
+          "ac": "x... .... x... ....",
+          "bd": "x... x... x... x...",
+          "sd": ".... x... .... x...",
+          "ch": "x.x. x.x. x.x. x.x."
+        }
+      }
+    }
+  },
+  "song": {
+    "303-1": {
+      "1.1": {
+        "enabled": true,
+        "pattern": "A1",
+        "cutoff": 32,
+        "resonance": 72,
+        "env_mod": 48,
+        "decay": 80,
+        "accent": 64
+      }
+    },
+    "303-2": {
+      "1.1": {
+        "enabled": false
+      }
+    },
+    "808": {
+      "1.1": {
+        "enabled": true,
+        "pattern": "A1"
+      }
+    },
+    "909": {
+      "1.1": {
+        "enabled": false
+      }
+    }
+  }
+}
