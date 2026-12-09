@@ -682,18 +682,17 @@ function requestLivePlayback(){
   liveStopLatched=true;
   clearTimeout(liveSuspendTimer);
   (async()=>{
+    await engine.context().resume();
     let acquiredHere=false;
     if(!liveAudioLockRelease){
       if(!await claimLiveAudioLock()){
-        if(token===livePlayToken){liveStopLatched=true;report(navigator.locks?.request?'Another COLORRB-338 instance is already playing. Stop it there before starting this one.':'This browser cannot safely coordinate audio across multiple instances.');try{await engine?.context?.().suspend?.()}catch{}}
+        if(token===livePlayToken){liveStopLatched=true;report(navigator.locks?.request?'Another COLORRB-338 instance is already playing. Stop it there before starting this one.':'This browser cannot safely coordinate audio across multiple instances.')}
         return;
       }
       acquiredHere=true;
     }
     if(token!==livePlayToken){if(acquiredHere)releaseLiveAudioLock();return}
     liveStopLatched=false;
-    await engine.resume();
-    if(token!==livePlayToken){if(acquiredHere)stopLivePlayback();return}
     const songMode=$('arr').checked;
     engine.set_song_mode(songMode);
     if(!songMode){
@@ -712,12 +711,8 @@ function stopLivePlayback(){
   clearTimeout(liveSuspendTimer);
   if(!engine){releaseLiveAudioLock();return}
   try{engine.stop()}catch(e){report(e)}
-  // Silence the output immediately; resume only when Play is requested again.
-  liveSuspendTimer=setTimeout(async()=>{
-    if(token!==livePlayToken)return;
-    try{const ctx=engine?.context?.();if(ctx&&ctx.state!=='suspended'&&ctx.state!=='closed')await ctx.suspend()}catch(e){report(e)}
-    if(token===livePlayToken)releaseLiveAudioLock();
-  },0);
+  // Keep the context running: the engine treats suspension after playback as an interruption.
+  liveSuspendTimer=setTimeout(()=>{if(token===livePlayToken)releaseLiveAudioLock()},0);
 }
 window.addEventListener('pagehide',()=>{stopLivePlayback();try{const p=engine?.context?.().close?.();if(p&&p.then)p.then(releaseLiveAudioLock,releaseLiveAudioLock);else releaseLiveAudioLock()}catch{releaseLiveAudioLock()}});
 function mode(on){manualPatterns.fill(0);selectedKeys.fill(null);drumPending.clear();drumPatternCache=null;globalTarget=null;shuffleValue=null;routing=null;mixMode=false;if(live&&!on)stopLivePlayback();clearTimeout(timer);running=false;head=-1;fx=[null,null,null,null];fxPage=-1;drumParams=[null,null];liveMixer=null;liveParams=[null,null];liveBanks=[null,null,null,null];liveDrums=[null,null];liveNotes=[null,null];held.clear();live=on;for(const id of ['scan','clear','demo','minus','plus'])$(id).disabled=on;$('status').textContent=localText(on?'REBIRTH: live synth, drum and mixer controls':'SILENT GRAPHICS DEMO — original RUST6847 test data');draw()}
@@ -752,7 +747,6 @@ async function loadSongSource(read){
   silenceStartupSound();
   try{engine.stop()}catch(e){report(e)}
   running=false;head=-1;$('play').textContent=localText('PLAY');draw();
-  await engine.context().suspend();
   releaseLiveAudioLock();
   const item=await readSongWithTimeout(read);if(!item)return;
   if(!item.bytes.length)throw new Error('Empty song file');
@@ -768,11 +762,9 @@ async function loadSongSource(read){
   if(!$('arr').checked)syncPatternEditorToMode();
   if(Number.isFinite(loadedState.tempo)&&loadedState.tempo>0)$('bpm').value=Math.round(loadedState.tempo);
   loaded=item.title;songFileInfo=item.info;$('saveRbs').disabled=false;$('savePatternRbs').disabled=false;if(item.info?.kind==='BUILT-IN DEFAULT'&&$('defaultSong'))$('defaultSong').textContent='RADIO GA GA • LOADED';messageCenterMode=$('arr').checked?'song':'pattern';draw();c.focus();
-  await engine.context().suspend();
  }catch(e){
   report(e);
   if(itemStarted){
-   try{await engine?.context?.().suspend?.()}catch{}
    releaseLiveAudioLock();
   }
  }

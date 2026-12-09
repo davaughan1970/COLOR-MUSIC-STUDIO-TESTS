@@ -83,7 +83,9 @@ jobs:
           mkdir -p ../site/apps/colorrb/test-fixtures
           cargo run --locked -p orb-cli -- from-json \
             ../.github/scripts/colorrb-original-test-song.json \
-            -o ../site/apps/colorrb/test-fixtures/original-test-pattern.rbs
+            -o "$RUNNER_TEMP/original-test-pattern.rbs"
+          cp "$RUNNER_TEMP/original-test-pattern.rbs" \
+            ../site/apps/colorrb/test-fixtures/original-test-pattern.rbs
 
       - name: Assemble curated Pages directory
         run: |
