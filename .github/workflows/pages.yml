@@ -1,0 +1,79 @@
+name: Deploy test portal
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - ".github/scripts/colorrb-patch-v27f5w.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out portal
+        uses: actions/checkout@v4
+
+      - name: Check out COLORRB engine source
+        uses: actions/checkout@v4
+        with:
+          repository: pingw33n/OpenRB-338
+          ref: main
+          path: upstream
+          persist-credentials: false
+
+      - name: Install WebAssembly build tools
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install wasm-bindgen-cli --version 0.2.129 --locked
+
+      - name: Apply COLORRB F5W engine changes
+        working-directory: upstream
+        run: python3 ../.github/scripts/colorrb-patch-v27f5w.py
+
+      - name: Build COLORRB browser engine
+        working-directory: upstream
+        run: bash scripts/web-demo.sh
+
+      - name: Assemble curated Pages directory
+        run: |
+          mkdir -p site/apps/colorrb/v27f5w-engine
+          cp -r upstream/target/web-demo/. site/apps/colorrb/v27f5w-engine/
+          cp upstream/LICENSE site/apps/colorrb/OPENRB-LICENSE
+          test -s site/index.html
+          test -s site/apps/colorrb/index.html
+          test -s site/apps/colorrb/all-ram-mode.wav
+          test -s site/apps/colorrb/v27f5w-engine/pkg/orb_web_demo.js
+          test -s site/apps/colorrb/v27f5w-engine/pkg/orb_web_demo_bg.wasm
+          test -s site/apps/colorrb/v27f5w-engine/orb_worklet.wasm
+          test -s site/apps/colorrb/OPENRB-LICENSE
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload curated site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

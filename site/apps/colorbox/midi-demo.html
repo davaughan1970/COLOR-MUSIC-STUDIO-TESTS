@@ -1,0 +1,1188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MC6847BOX-MIDI DEMO</title>
+<style>
+:root { color-scheme: dark; background: #101310; color: #a3eea3; font: 15px/1.5 monospace; }
+body { max-width: 850px; margin: 1.25rem auto; padding: 0 .85rem; }
+canvas { width: 100%; height: auto; image-rendering: pixelated; display: block; background: black; }
+canvas:focus-visible, :focus-visible { outline: 2px solid #8cff8c; outline-offset: 3px; }
+.controls, #entry { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .8rem; }
+#entry[data-inline="true"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#entry[data-inline="true"] > :not(.code-input) { display: none; }
+[hidden] { display: none !important; }
+body.boss main > :not(canvas) { display: none !important; }
+button, input, select { font: inherit; color: inherit; background: #101910; border: 1px solid #487548; padding: .35rem .5rem; }
+button, summary { cursor: pointer; }
+button:hover { background: #223b22; }
+#len, #position { width: 4.3ch; }
+#code { width: 17ch; }
+#status { min-height: 1.5em; color: #d2f8d2; }
+details { margin-top: .65rem; }
+a { color: inherit; }
+dialog { color: inherit; background: #101910; border: 1px solid #487548; }
+dialog::backdrop { background: #000a; }
+dialog .controls { justify-content: flex-end; }
+p { margin: .45rem 0; }
+</style>
+</head>
+<body>
+<main>
+<canvas id="screen" width="256" height="192" tabindex="0" aria-label="MC6847BOX-WEB 32 by 16 sequencer"></canvas>
+<div class="controls">
+<button id="play">Play / Stop</button><button id="prev">Previous</button><button id="next">Next</button>
+<label>Position <input id="position" type="number" min="1" max="996" value="1"></label>
+<label>Song length <input id="len" type="number" min="1" max="996" value="16"></label>
+<button id="clearStep">Blank position</button><button id="solo">Solo selected</button>
+<button id="cod">COD library</button><button id="save">Save</button><button id="load">Load</button>
+<button id="exportWav">Export WAV</button>
+<button id="reset">Reboot demo</button>
+</div>
+<div id="entry" hidden>
+<label>Slot <select id="slot"></select></label>
+<label>FORGE format <select id="profile"><option value="forge">Web · 5 waves</option><option value="classic">Prototype · 4 waves</option></select></label>
+<label class="code-input">Hex <input id="code" maxlength="16" size="16" autocomplete="off" spellcheck="false"></label>
+<button id="store">Store</button><button id="import">Import .COD</button><button id="audition">Audition</button><button id="cancel">Close</button>
+</div>
+<input id="songFile" type="file" accept=".json,.BOX.json,application/json" hidden>
+<input id="codFile" type="file" accept=".cod,application/octet-stream" hidden>
+<div id="transportStatus"></div>
+<div id="status" role="status"></div>
+<dialog id="filenameDialog" aria-labelledby="filenameTitle">
+  <form id="filenameForm">
+    <p id="filenameTitle"></p>
+    <label>Filename <input id="filename" required maxlength="100" autocomplete="off" spellcheck="false"></label><span id="filenameExtension"></span>
+    <div class="controls">
+      <button id="filenameCancel" type="button">Cancel</button>
+      <button type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+<details><summary>Controls and file formats</summary>
+<p>X cycles the Welcome, Instructions, Song Banks, Pro, and SG4 borders. Song Banks shows the selected bank letter, full instrument name, and 16 step values. MC6847 PROJECT scrolls up the right edge. Selecting Pro clears the border and hides hot-key labels. Selecting any other screen restores the labels. SG4 sends matching A–P bank symbols out from the bottom center, up both edges, and across the top. The SG4 border moves one cell per playback step and freezes when stopped. It uses the same symbols for unselected banks in both grids. The selected cells show their usual letters. The step grid uses SG4 blocks in SG4 mode. In other modes, G toggles the step grid between numbers and blocks. B stops playback and opens the Boss screen. Press any key to return.</p>
+<p>Click the right crawl in Welcome or Instructions to <a href="https://github.com/davaughan1970/MC6847BOX-WEB/issues" target="_blank" rel="noopener">report bugs on GitHub</a>.</p>
+<p>BOX mixes to mono and sends the mix through a 12 kHz, 6-bit-style DAC stage. The stage clips if the combined signal exceeds the DAC range.</p>
+<p>P plays, S stops, and Space toggles playback. Click a pattern A–P or press Q and use the arrows to assign it to the current position. Pattern letter shortcuts also work except for B, G, H, L, and P, which have other commands. Backspace blanks the position. The song loops at its selected length. Blank positions play one silent bar.</p>
+<p>Click a grid or use Tab to move forward between areas and [ to move back. Z focuses the current song position. Arrow keys move the highlight. In the step grid, = raises the selected value and - lowers it. In the song grid, ↑ and ↓ move four positions.</p>
+<p>Click a step to cycle 0–9. KICK, SNARE, HI HAT, and NOISE use 1–9 as level. CODE uses 1–9 as library slots. SIN, SAW, and SQR use 1–9 as notes at a fixed level. Click a track or press 1–8 to select it while stopped or mute it during playback. U toggles solo on the selected track. H toggles between bracketed controls and plain labels with full instrument names. Click the + and − cells or use = and - outside the step grid to adjust tempo.</p>
+<p>The same pitches apply to SIN, SAW, and SQR. 0 is a rest. 1 = C4, 2 = D4, 3 = E4, 4 = F4, 5 = G4, 6 = A4, 7 = B4, 8 = C5, 9 = D5. For a C-major chord, enter 1, 3, and 5 on the three rows at the same step.</p>
+<p>While stopped, press 4 or click the CODE label, then use the arrows to select a numbered step. Press Enter to edit that sound slot. Choose the FORGE version before importing an eight-byte file or entering 16 hex digits. Press Enter in the Hex field to store the code and return to the step grid. The COD library button gives access to all nine slots.</p>
+<p>When you open a slot from a CODE step, type a fresh 16-digit hex code on the bottom line and press Enter. Esc cancels. The COD library button provides format selection, import, and audition controls.</p>
+<p>BOX starts with the nine DEMO1 codes. Design custom sounds in FORGE, then import the finished .COD file or enter its hex code in BOX. Song saves include all nine slots.</p>
+<p>V asks for a filename and downloads a BOX song JSON file. L opens one. The file carries all patterns, song positions, tempo, mixer settings, and the COD library.</p>
+<p>Press W or click Export WAV to name the file and render one pass from position 001 through the song length, using the current mute and solo settings. The audio is 12 kHz mono with 6-bit-style quantization in a standard 16-bit PCM WAV.</p>
+</details>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const c = $('screen'), g = c.getContext('2d'), G = '#00df00', B = '#000';
+
+
+
+
+
+
+
+// Motorola MC6847 64-character internal font, as recorded in floooh/chips.
+const cocoFont = Uint8Array.from(atob("AAAAHCICGioqHAAAAAAACBQiIj4iIgAAAAAAPBISHBISPAAAAAAAHCIgICAiHAAAAAAAPBISEhISPAAAAAAAPiAgOCAgPgAAAAAAPiAgOCAgIAAAAAAAHiAgJiIiHgAAAAAAIiIiPiIiIgAAAAAAHAgICAgIHAAAAAAAAgICAiIiHAAAAAAAIiQoMCgkIgAAAAAAICAgICAgPgAAAAAAIjYqKiIiIgAAAAAAIjIqJiIiIgAAAAAAPiIiIiIiPgAAAAAAPCIiPCAgIAAAAAAAHCIiIiokGgAAAAAAPCIiPCgkIgAAAAAAHCIQCAQiHAAAAAAAPggICAgICAAAAAAAIiIiIiIiHAAAAAAAIiIiFBQICAAAAAAAIiIiKio2IgAAAAAAIiIUCBQiIgAAAAAAIiIUCAgICAAAAAAAPgIECBAgPgAAAAAAOCAgICAgOAAAAAAAICAQCAQCAgAAAAAADgICAgICDgAAAAAACBwqCAgICAAAAAAAAAgQPhAIAAAAAAAAAAAAAAAAAAAAAAAACAgICAgACAAAAAAAFBQUAAAAAAAAAAAAFBQ2ADYUFAAAAAAACB4gHAI8CAAAAAAAMjIECBAmJgAAAAAAECgoECokGgAAAAAAGBgYAAAAAAAAAAAACBAgICAQCAAAAAAACAQCAgIECAAAAAAAAAgcPhwIAAAAAAAAAAgIPggIAAAAAAAAAAAAMDAQIAAAAAAAAAAAPgAAAAAAAAAAAAAAAAAwMAAAAAAAAgIECBAgIAAAAAAAGCQkJCQkGAAAAAAACBgICAgIHAAAAAAAHCICHCAgPgAAAAAAHCICBAIiHAAAAAAABAwUPgQEBAAAAAAAPiA8AgIiHAAAAAAAHCAgPCIiHAAAAAAAPgIECBAgIAAAAAAAHCIiHCIiHAAAAAAAHCIiHgICHAAAAAAAABgYABgYAAAAAAAAGBgAGBgIEAAAAAAABAgQIBAIBAAAAAAAAAA+AD4AAAAAAAAAEAgEAgQIEAAAAAAAGCQECAgACAAA"), byte => byte.charCodeAt(0));
+
+const names=['[1]KIK','[2]SNR','[3]HAT','[4]CLP','[5]N01','[6]N02','[7]N03','[8]N04'];
+function rect(x,y,w,h,color=G){g.fillStyle=color;g.fillRect(x,y,w,h)}function text(value,x,y,inverse=false) {
+  for (const character of value) {
+    if (inverse) rect(x,y,8,12);
+    const ascii=character==='_' ? 45 : character.charCodeAt(0);
+    const glyph=(ascii>=32 && ascii<=95 ? ascii & 63 : 32)*12;
+    g.fillStyle=inverse ? B : G;
+    for (let row=0;row<12;row++) {
+      const bits=cocoFont[glyph+row];
+      for (let column=0;column<8;column++) {
+        if (bits & (128 >> column)) g.fillRect(x+column,y+row,1,1);
+      }
+    }
+    x+=8;
+  }
+}
+function scroll(s,n,o){return Array.from({length:n},(_,i)=>s[(o+i)%s.length]).join('')}
+function draw(){rect(0,0,256,192,B);if(bossMode){drawBossScreen();return;}const {patternGridX,trackLabelX,soloMarkerX,songGridX,songFocusX}=currentLayout();text(titleBar,titleBarX,0,true);if(showHotKeys){text('SA[V]E',saveX,fileRowY);text('[L]OAD',loadX,fileRowY);text('[W]AV',wavX,fileRowY);}drawSongStrip();if(borderMode!==3)text(showHotKeys?'[Z]':' Z ',songFocusX,24);text('#'+formatPosition(pos+1),songGridX,24,true);[...letters].forEach((v,i)=>drawBankCell(v,patternGridX+i%4*8,patternGridY+Math.floor(i/4)*12,i===pat,true));text(showHotKeys?'[P]LAY':' PLAY ',transportX,transportY,playing);text(showHotKeys?'[S]TOP':' STOP ',transportX,transportY+12,!playing);text('BPM',tempoX+24,tempoY-12);text((showHotKeys?'[+]':' + ')+String(bpm).padStart(3,'0')+(showHotKeys?'[-]':' - '),tempoX,tempoY);drawStepRuler();names.forEach((n,r)=>{text((showHotKeys?n:fullTrackNames[r]).padEnd(6),trackLabelX,84+r*12,keyboardArea==='tracks'&&selected===r||(playing?audible(r):selected===r));if(solo===r)text('+',soloMarkerX,84+r*12);rowsAt(pos,pat)[r].forEach((v,s)=>drawTrackStep(v,r,s))});let base=Math.floor(pos/48)*48;for(let r=0;r<12;r++){if(base+r*4<maxPositions)text(formatPosition(base+r*4+1),songFocusX,36+r*12);for(let s=0;s<4;s++){let i=base+r*4+s;if(i<maxPositions)drawBankCell(convertedBars?.[i]?'+':arr[i],songGridX+s*8,36+r*12,i===pos)}}let line=mode==='cod'?'COD#'+(slot+1)+': '+$('code').value.toUpperCase()+'_':mode==='notice'?msg:playing?'PLAYING #'+formatPosition(pos+1)+' PAT '+(convertedBars?.[pos]?'+':arr[pos])+' STEP '+String(step+1).padStart(2,'0')+'/16':scroll(help,32,tick);if(mode==='cod'){drawCodEntry();}else if(mode||(playing&&borderMode===3)){text(line.slice(0,23),0,180);text(line.slice(23,29),200,180);}drawCursor();drawBorder();if(paramMode){rect(0,180,232,12,B);text(paramLine(),0,180);} $('transportStatus').textContent='Position '+(pos+1)+' / '+length+' · Pattern '+(convertedBars?.[pos]?'Converted':playing?arr[pos]:letters[pat])+' · '+(playing?'Playing':'Edit mode')+(solo===null?'':' · Solo '+names[solo].slice(3))}
+
+const letters = 'ABCDEFGHIJKLMNOP';
+const patternGridY = 24;
+const standardLayout = {patternGridX:16,trackLabelX:8,soloMarkerX:0,songGridX:216,songFocusX:192};
+const proLayout = {patternGridX:0,trackLabelX:0,soloMarkerX:48,songGridX:224,songFocusX:192};
+const stepGridX=56, stepCellWidth=8;
+const transportX = 56, transportY = 36, tempoX = 112, tempoY = 48;
+const headerWidth = 17;
+const titleBar = ' MC6847BOX-MIDI DEMO ';
+const titleBarX = (32-titleBar.length)*4;
+const saveX = 40, loadX = saveX+64, wavX = loadX+64, fileRowY = 12;
+const maxPositions = 996;
+const demoSong = 'ABCDABCIEFGHABCI';
+const demoMelody = [
+  [[0,3],[4,3],[8,4],[12,5]], [[0,5],[4,4],[8,3],[12,2]],
+  [[0,1],[4,1],[8,2],[12,3]], [[0,3],[6,2],[8,8]],
+  [[0,2],[4,2],[8,3],[12,1]], [[0,2],[4,3],[6,4],[8,3],[12,1]],
+  [[0,2],[4,3],[6,4],[8,3],[12,2]], [[0,1],[4,2],[8,6]],
+  [[0,2],[6,1],[8,7]]
+];
+const startupCodes = [
+  ...[[262,42],[294,42],[330,42],[349,42],[392,42],[196,80],[262,92],[294,92]]
+    .map(([frequency,duration])=>[6,0,170,Math.round((frequency-20)/10),60,duration,0,128]),
+  [4,0,100,42,48,16,0,32]
+];
+const help = 'P: PLAY   S: STOP   SPACE: TOGGLE   Q: BANK GRID   Z: SONG GRID   H: HOT KEYS   1-8: TRACK   U: SOLO   ENTER ON COD STEP: EDIT SLOT   V: SAVE   L: LOAD   W: WAV    ';
+const fullTrackNames = ['KICK','SNARE','HI HAT','CLAP','N01','N02','N03','N04'];
+let showHotKeys = true;
+const borderNames=['Welcome','Instructions','Song banks','Pro','SG4','MIDI telemetry','MIDI hex'];
+const welcomeCrawl=' WELCOME TO MC6847BOX WEB . A STEP SEQUENCER FOR THE COLOR COMPUTER ERA . FOUR SIXTEENTHS PER BEAT . BUILD PATTERNS A-P AND CHAIN THEM INTO A SONG . X CHANGES THIS BORDER . ';
+const borderPath=[
+  ...Array.from({length:31},(_,i)=>[30-i,15]),
+  ...Array.from({length:15},(_,i)=>[0,14-i])
+];
+const sg4BankPaths=[false,true].map(right=>{
+  const column=x=>right?31-x:x;
+  return [
+    ...Array.from({length:16},(_,i)=>[column(15-i),15]),
+    ...Array.from({length:15},(_,i)=>[column(0),14-i]),
+    ...Array.from({length:15},(_,i)=>[column(i+1),0])
+  ];
+});
+const rightCrawl='REPORT BUGS ON GITHUB     ';
+const projectCrawl='MC6847 PROJECT     ';
+const issuesUrl='https://github.com/davaughan1970/MC6847BOX-WEB/issues';
+const sg4Colors=['#00df00','#e3df00','#334cff','#ed2020','#f1dbb8','#00cfd0','#e04dc6','#f08b24'];
+let borderMode=0, borderStart=0, rightCrawlTick=0, sg4Phase=0, sg4Mode=false, bossMode=false;
+const currentLayout=()=>borderMode===3?proLayout:standardLayout;
+const voiceSpecs = [
+  [0,0,180,13,60,24,0,36], [1,3,125,17,52,16,50,105],
+  [0,4,45,170,37,6,63,128], null, [4,0,150,20,43,24,0,128],
+  [3,2,115,17,39,18,0,128], [2,1,105,26,37,16,0,128],
+  [2,4,150,85,43,20,63,128]
+];
+const pitchedTracks = new Set([4,5,6]);
+const pitchNotes = [60,62,64,65,67,69,71,72,74];
+let bank, arr, codes, pos, step, bpm, playing = false, selected, pat, muted, solo;
+let length, songName, displaySongName, convertedBars, importedBpm, mode, msg, slot, tick, titleTick, noticeTimer;
+let audio, master, standardBuffers, codBuffers = [], timer, frame, starting = false, run = 0;
+let nextTime, nextStep, nextPosition, pendingJump;
+const voices = new Set();
+const keyboardAreas = ['banks','song','tracks','steps'];
+let keyboardArea=null, stepCursor=0;
+let codReturnArea=null;
+
+let paramMode=false, layer=0, layers={}, clipboard=null, scope=0, allLayers=false, telemetry='WAITING FOR JX8P SYSEX', rawTelemetry='', held=new Map(), pendingMidi=new Set();
+const defs=[['LEVEL',127,'note'],['PITCH',127,'note'],['DURATION',127,'note'],['MODULATION',127,'group',1],['VOLUME',127,'group',7],['SUSTAIN',1,'group',64],['PITCH BEND',16383,'group',-1]];
+const scopes=['STEP','ROW','COL','GRID'];
+function supported(l,r){return l===0||r>=4}
+function addr(l,r,j,p=pat){return p+':'+l+':'+(defs[l][2]==='group'?4:r)+':'+j}
+function getVal(l,r,j,p=pat){return layers[addr(l,r,j,p)]}
+function putVal(l,r,j,v,p=pat){if(!supported(l,r))return;const k=addr(l,r,j,p);if(v==null)delete layers[k];else layers[k]=Math.max(0,Math.min(defs[l][1],Math.round(v)))}
+function digitVal(l,d){return defs[l][1]===1?Math.max(0,Math.min(1,d-1)):Math.round(d*defs[l][1]/9)}
+function shown(l,r,j){if(!supported(l,r))return '-';const v=getVal(l,r,j);return v==null?' ':defs[l][1]===1?String(v+1):Math.round(v*9/defs[l][1])||'*'}
+function paramLine(){const v=getVal(layer,selected,stepCursor);return (defs[layer][0]+':'+(supported(layer,selected)?v??'---':'N/A')+' '+scopes[scope]+(allLayers?' ALL':'')).slice(0,29)}
+function setDigit(d){if(playing||starting)return;putVal(layer,selected,stepCursor,digitVal(layer,d));if(layer===0)bank[pat][selected][stepCursor]=d||1;draw()}
+function bulk(delta){if(playing||starting)return;const seen=new Set();for(let l=0;l<defs.length;l++){if(!allLayers&&l!==layer)continue;if(defs[l][1]===1)continue;for(let r=0;r<8;r++)for(let j=0;j<16;j++){if(!supported(l,r)||(scope===0&&(r!==selected||j!==stepCursor))||(scope===1&&r!==selected)||(scope===2&&j!==stepCursor))continue;const k=addr(l,r,j);if(seen.has(k))continue;seen.add(k);const v=getVal(l,r,j);if(v!=null)putVal(l,r,j,v+delta*Math.round(defs[l][1]/9));}}draw()}
+function copyStep(){clipboard={note:bank[pat][selected][stepCursor],mode:layers[pat+':mode:'+selected+':'+stepCursor],values:defs.map((_,l)=>getVal(l,selected,stepCursor))}}
+function pasteStep(){if(!clipboard||playing||starting)return;bank[pat][selected][stepCursor]=clipboard.note;layers[pat+':mode:'+selected+':'+stepCursor]=!!clipboard.mode;clipboard.values.forEach((v,l)=>putVal(l,selected,stepCursor,v));draw()}
+function emptyPattern() {
+  return Array.from({length:8},()=>Array(16).fill(0));
+}
+
+function reset() {
+  stop(); layers={};
+  keyboardArea=null; stepCursor=0;
+  codReturnArea=null;
+  bank=Array.from({length:letters.length},emptyPattern);
+  demoMelody.forEach((phrase,i)=>{
+    for (const [column,note] of phrase) bank[i][3][column]=note;
+    bank[i][0][0]=4;
+    bank[i][0][8]=3;
+    bank[i][1][4]=bank[i][1][12]=3;
+    for (let column=2;column<16;column+=4) bank[i][2][column]=2;
+  });
+  arr=Array.from({length:maxPositions},(_,i)=>demoSong[i]||'0');
+  codes=startupCodes.map(bytes=>({profile:'forge',bytes:[...bytes]}));
+  codBuffers = [];
+  pos=0; step=0; bpm=112; selected=0; pat=0; muted=Array(8).fill(false);
+  convertedBars=null; importedBpm=null;
+  solo=null; length=demoSong.length; songName='DEMO1'; mode=''; tick=0; titleTick=0; slot=0;
+  borderStart=0; rightCrawlTick=0; sg4Phase=0;
+  displaySongName=songName;
+  $('entry').hidden=true;
+  $('status').textContent='';
+  sync();
+  draw();
+}
+
+function filenameTitle(filename) {
+  return filename?.replace(/(?:\.box\.json|\.[^.]+)$/i,'').trim().toUpperCase()
+    .replace(/[^\x20-\x5f]/g,'?') || songName;
+}
+
+function drawSongStrip() {
+  const width=headerWidth, nameWidth=10;
+  const label='SONG:'+displaySongName.slice(0,nameWidth).padEnd(nameWidth);
+  const line=playing?scroll(displaySongName+' '.repeat(10),width,titleTick):label.padEnd(width);
+  text(line,transportX,transportY-12,true);
+}
+
+function drawStepRuler() {
+  const marks='1   5   9   13  ';
+  for (let stepIndex=0;stepIndex<16;stepIndex++) {
+    text(marks[stepIndex],stepGridX+stepIndex*stepCellWidth,72,playing&&stepIndex===step);
+  }
+}
+
+function drawTrackStep(value,track,column) {
+  const x=stepGridX+column*stepCellWidth, y=84+track*12;
+  const focused=keyboardArea==='steps'&&selected===track&&stepCursor===column;
+  if(paramMode){text(String(shown(layer,track,column)),x,y,!focused);return;}
+  if(value){text(String(value),x,y,!layers[pat+':mode:'+track+':'+column]);return;}
+  if ((!sg4Mode && borderMode!==4) || focused) {
+    text(value?String(value):'*',x,y,focused?!value:!!value);
+    return;
+  }
+  drawSG4Cell(value,x,y,sg4Colors[track]);
+}
+
+function drawSG4Cell(value,x,y,color) {
+  for (let quadrant=0;quadrant<4;quadrant++) {
+    if (value&(8>>quadrant)) rect(x+quadrant%2*4,y+Math.floor(quadrant/2)*6,4,6,color);
+  }
+}
+
+function drawBankCell(symbol,x,y,active,selector=false) {
+  const index=letters.indexOf(symbol);
+  if (borderMode!==4 || index<0 || active) {
+    text(symbol,x,y,selector?!active:active);
+    return;
+  }
+  drawSG4Cell(index%15+1,x,y,sg4Colors[Math.floor(index/2)]);
+}
+
+function songBankCrawl() {
+  return letters[pat]+' '+fullTrackNames[selected]+' '+bank[pat][selected].join('')+' ';
+}
+
+function drawBorder() {
+  if (borderMode===3) return;
+  const elapsed=tick-borderStart;
+  if (borderMode===4) {
+    for (const path of sg4BankPaths) {
+      path.forEach(([x,y],distance)=>{
+        if ((y===0&&x*8>=titleBarX&&x*8<titleBarX+titleBar.length*8) ||
+            (y===15&&mode) || (x===0&&solo!==null&&y===7+solo)) return;
+        const index=((sg4Phase-distance)%letters.length+letters.length)%letters.length;
+        drawBankCell(letters[index],x*8,y*12,false);
+      });
+    }
+    return;
+  }
+  const bankBorder=borderMode===2;
+  const message=borderMode===0?welcomeCrawl:borderMode===1?
+    ' '+help+' TAB: NEXT GRID . [: PREVIOUS GRID . ARROWS: MOVE . =/-: STEP VALUE OR BPM . G: SG4 . B: BOSS . X: BORDER MODE . ':
+    borderMode===5?' '+telemetry+' ':borderMode===6?' '+(rawTelemetry||'WAITING FOR SYSEX')+' ':songBankCrawl();
+  borderPath.forEach(([x,y],i)=>{
+    if ((y===15&&mode) || (x===0&&solo!==null&&y===7+solo)) return;
+    const index=((elapsed-i)%message.length+message.length)%message.length;
+    text(message[index],x*8,y*12,true);
+  });
+  const rightMessage=borderMode>=5?message:bankBorder?projectCrawl:rightCrawl;
+  for (let y=0;y<16;y++) {
+    const index=(rightCrawlTick+y)%rightMessage.length;
+    text(rightMessage[index],248,y*12,true);
+  }
+}
+
+function drawBossScreen() {
+  const lines=[
+    '     OFFICE SUPPLY REQUEST',
+    '     ---------------------',
+    '',
+    'DEPARTMENT: ADMINISTRATION',
+    'ITEM: 3-HOLE PAPER PUNCH',
+    'QUANTITY: 2',
+    'UNIT COST: USD 18.50',
+    'TOTAL: USD 37.00',
+    '',
+    'REQUESTED FOR GENERAL USE',
+    'APPROVAL: __________________',
+    '',
+    '        END OF DOCUMENT'
+  ];
+  lines.forEach((line,row)=>text(line,8,row*12));
+}
+
+function toggleBoss() {
+  bossMode=!bossMode;
+  if (bossMode) stop();
+  document.body.classList.toggle('boss',bossMode);
+  c.focus();
+  draw();
+}
+
+function sync() {
+  $('position').value=pos+1;
+  $('len').value=length;
+  $('solo').setAttribute('aria-pressed', String(solo===selected));
+}
+
+function notice(message, screenMessage='') {
+  clearTimeout(noticeTimer);
+  $('status').textContent=message;
+  if (mode==='cod') {
+    draw();
+  } else if (screenMessage) {
+    mode='notice'; msg=screenMessage; draw();
+    noticeTimer=setTimeout(() => { if (mode==='notice') { mode=''; draw(); } }, 2200);
+  }
+}
+
+function formatPosition(number) {
+  return number.toString(borderMode===4?16:10).toUpperCase().padStart(3,'0');
+}
+
+function showPosition(position) {
+  pos=position;
+  const pattern=letters.indexOf(arr[pos]);
+  if (pattern>=0) pat=pattern;
+  $('position').value=pos+1;
+}
+
+function go(position) {
+  const target=(position+maxPositions)%maxPositions;
+  if (playing) {
+    pendingJump=target;
+    return;
+  }
+  step=0;
+  showPosition(target);
+  draw();
+}
+
+function assign(pattern) {
+  if (playing || starting) return;
+  if (pattern!=='0') pat=letters.indexOf(pattern);
+  arr[pos]=pattern;
+  if (convertedBars) convertedBars[pos]=null;
+  draw();
+}
+
+function selectTrack(track, isolate=false) {
+  selected=track;
+  if (isolate) solo=solo===track ? null : track;
+  else if (playing) muted[track]=!muted[track];
+  else if (track===3 && !starting) {
+    c.focus();
+    keyboardArea='steps';
+  }
+  sync();
+  draw();
+}
+
+function changeStep(delta) {
+  if (playing || starting) return;
+  const row=rowsAt(pos,pat)[selected];
+  if(paramMode){bulk(delta);return;} row[stepCursor]=(row[stepCursor]+delta+10)%10;
+}
+
+function focusSongGrid() {
+  c.focus();
+  keyboardArea='song';
+  draw();
+}
+
+function setHotKeys(visible) {
+  showHotKeys=visible;
+  $('save').hidden=$('load').hidden=!visible;
+}
+
+function moveCursor(horizontal,vertical) {
+  if (keyboardArea==='banks') {
+    if (playing || starting) return;
+    const column=Math.max(0,Math.min(3,pat%4+horizontal));
+    const row=Math.max(0,Math.min(3,Math.floor(pat/4)+vertical));
+    const next=row*4+column;
+    if (next!==pat) assign(letters[next]);
+    return;
+  } else if (keyboardArea==='tracks' || keyboardArea==='steps') {
+    selected=Math.max(0,Math.min(7,selected+vertical));
+    if (keyboardArea==='steps') stepCursor=Math.max(0,Math.min(15,stepCursor+horizontal));
+    sync();
+  } else {
+    keyboardArea='song';
+    go((pendingJump??pos)+horizontal+4*vertical);
+  }
+  draw();
+}
+
+function drawCursor() {
+  const {patternGridX,trackLabelX,songGridX}=currentLayout();
+  let x,y,width=8,dark=false;
+  if (keyboardArea==='banks') {
+    x=patternGridX+pat%4*8;
+    y=patternGridY+Math.floor(pat/4)*12;
+  } else if (keyboardArea==='tracks' || keyboardArea==='steps') {
+    x=keyboardArea==='steps'?stepGridX+stepCursor*stepCellWidth:trackLabelX;
+    y=84+selected*12;
+    if (keyboardArea==='tracks') {
+      width=48;
+      dark=true;
+    } else {
+      width=stepCellWidth;
+      dark=!rowsAt(pos,pat)[selected][stepCursor];
+    }
+  } else if (keyboardArea==='song') {
+    x=songGridX+pos%4*8;
+    y=36+Math.floor(pos%48/4)*12;
+    dark=true;
+  } else return;
+  rect(x,y+11,width,1,dark?B:G);
+}
+
+function audible(track) {
+  return solo===null ? !muted[track] : solo===track;
+}
+
+function validBytes(bytes, profile) {
+  if (profile!=='forge' && profile!=='classic') return false;
+  const limits=[255,profile==='forge'?4:3,255,255,63,255,63,255];
+  return Array.isArray(bytes) && bytes.length===8 && bytes.every((v,i) =>
+    Number.isInteger(v) && v>=0 && v<=limits[i]);
+}
+
+function sampleDuration(bytes,profile) {
+  if (!bytes[4]) return 0;
+  return profile==='classic'?Math.max(.01,bytes[5]*.01):bytes[5]*.01;
+}
+
+function synthesize(b, profile, context=audio, baseFrequency=20+10*b[3]) {
+  const classic=profile==='classic';
+  const duration=sampleDuration(b,profile);
+  if (!duration) return null;
+  const rate=classic ? 12000 : context.sampleRate;
+  const size=classic ? Math.ceil(rate*duration) : Math.max(1,Math.round(rate*duration));
+  const buffer=context.createBuffer(1,size,rate);
+  const data=buffer.getChannelData(0);
+  const attack=b[0]/1000, decay=b[2]/1000, mix=b[6]/63;
+  const sine=p=>Math.sin(p*2*Math.PI), square=p=>p<.5?1:-1, saw=p=>p*2-1;
+  const wave=(classic ? [sine,saw,square,(_,noise)=>noise] :
+    [sine,square,saw,p=>1-4*Math.abs(p-.5),(_,noise)=>noise])[b[1]];
+  let phase=0;
+  for (let i=0;i<size;i++) {
+    const t=i/rate;
+    const frequency=Math.max(classic?20:1,baseFrequency+(b[7]-128)*t*(classic?12:10));
+    phase=(phase+frequency/rate)%1;
+    const noise=Math.random()*2-1;
+    const envelope=classic ?
+      Math.min(1,t/Math.max(.001,attack))*Math.exp(-t/Math.max(.005,decay)) :
+      Math.min(1,attack?t/attack:1,decay?Math.max(0,(duration-t)/decay):1);
+    const sample=(wave(phase,noise)*(1-mix)+noise*mix)*envelope*b[4]/63;
+    data[i]=classic ? Math.round(sample*31)/31*.6 : sample*.35;
+  }
+  return buffer;
+}
+
+const dacRate=12000;
+const dacCode=sample=>Math.max(-32,Math.min(31,Math.round(sample*32)));
+
+function createBoxDac(context) {
+  const dac=context.createScriptProcessor(1024,1,1);
+  const rate=context.sampleRate;
+  const stride=Math.min(rate,dacRate);
+  let phase=rate, held=0;
+  dac.onaudioprocess=event=>{
+    const input=event.inputBuffer.getChannelData(0);
+    const output=event.outputBuffer.getChannelData(0);
+    for (let i=0;i<output.length;i++) {
+      if (phase>=rate) {
+        phase-=rate;
+        held=dacCode(input[i])/32;
+      }
+      output[i]=held;
+      phase+=stride;
+    }
+  };
+  return dac;
+}
+
+// MIDI-only playback. Keep original SG4 rendering and song data.
+let midiAccess, midiPort;
+const midiChannel=0, drumNotes=[36,38,42], codNotes=[39,37,56,45,54,51,49,46,55];
+async function prepareAudio() {
+  if (!navigator.requestMIDIAccess) throw Error('Web MIDI unavailable. Use Chrome or Edge on localhost.');
+  if(!midiAccess){try{midiAccess=await navigator.requestMIDIAccess({sysex:true});}catch(e){midiAccess=await navigator.requestMIDIAccess();} for(const input of midiAccess.inputs.values())input.onmidimessage=e=>{const a=[...e.data];if(a[0]===240&&a[1]===65){rawTelemetry=a.map(n=>n.toString(16).padStart(2,'0')).join(' ').toUpperCase();telemetry='JX8P SYSEX '+a.length+' BYTES '+rawTelemetry;}};}
+  const ports=[...midiAccess.outputs.values()].filter(p=>p.state==='connected');
+  if (!ports.length) throw Error('No MIDI output found.');
+  midiPort=ports.find(p=>/audiobox|presonus/i.test(p.name)) || ports[0];
+  await midiPort.open();
+  audio ??= {get currentTime(){return performance.now()/1000;}};
+}
+function midiPanic(){
+  if (!midiPort) return;
+  for(const t of pendingMidi)clearTimeout(t);pendingMidi.clear();held.clear();try {if(typeof midiPort.clear==='function')midiPort.clear();for(const ch of [0,9]){midiPort.send([0xB0+ch,64,0]);for(let n=0;n<128;n++)midiPort.send([0x80+ch,n,0]);midiPort.send([0xB0+ch,123,0]);}}catch(e){}
+}
+function midiStep(notes,when,duration){
+  if(!midiPort)return;
+  const t=when*1000, off=t+Math.max(10,duration*1000);
+  for(const [note,velocity] of notes.slice(0,6)){
+    midiPort.send([0x90+midiChannel,note,velocity],t);
+    midiPort.send([0x80+midiChannel,note,0],off);
+  }
+}
+window.addEventListener('pagehide',midiPanic);
+function createStandardBuffers(context) {
+  return voiceSpecs.map((spec,track)=>{
+    if (pitchedTracks.has(track)) {
+      return pitchNotes.map(note=>synthesize(spec,'forge',context,440*2**((note-69)/12)));
+    }
+    return spec && synthesize(spec,'forge',context);
+  });
+}
+
+function playStandardStep(buffers,track,value,time,context=audio,destination=master) {
+  if (pitchedTracks.has(track)) {
+    trigger(buffers[track][value-1],time,1,context,destination);
+  } else {
+    trigger(buffers[track],time,value/9,context,destination);
+  }
+}
+
+function trigger(buffer, time, volume=1, context=audio, destination=master) {
+  if (!buffer) return;
+  const source=context.createBufferSource(), gain=context.createGain();
+  source.buffer=buffer;
+  gain.gain.value=volume;
+  source.connect(gain).connect(destination);
+  if (context===audio) voices.add(source);
+  source.onended=() => {
+    voices.delete(source);
+    source.disconnect();
+    gain.disconnect();
+  };
+  source.start(time);
+}
+
+function codBuffer(index) {
+  if (!(index in codBuffers)) {
+    const {profile, bytes}=codes[index];
+    codBuffers[index]=synthesize(bytes,profile);
+  }
+  return codBuffers[index];
+}
+
+function rowsAt(position, pattern) {
+  return convertedBars?.[position]?.rows || bank[pattern];
+}
+
+function stepDuration(position,column) {
+  const tempo=convertedBars?.[position]?.tempo[column];
+  return 15/(tempo ? tempo*bpm/importedBpm : bpm);
+}
+
+function visitStep(position,column,sample,pitched) {
+  const pattern=letters.indexOf(arr[position]);
+  if (pattern<0) return;
+  const bar=convertedBars?.[position];
+  rowsAt(position,pattern).forEach((row,track)=>{
+    const value=row[column];
+    if (!value || !audible(track)) return;
+    const pitches=track>=4?bar?.pitches[track*16+column]:null;
+    if (!pitches) sample(track,value);
+    else for (const pitch of pitches) pitched(pitch,track,value);
+  });
+}
+
+const visualQueue=[];
+function schedule() {
+  if (!playing) return;
+  // Skip stale clock time after the browser suspends or throttles the page.
+  if (nextTime<audio.currentTime) nextTime=audio.currentTime+.012;
+  while (nextTime<audio.currentTime+.085) {
+    if (pendingJump!==null) {
+      nextPosition=pendingJump; nextStep=0; pendingJump=null;
+    }
+    const p=letters.indexOf(arr[nextPosition]), j=nextStep, when=nextTime*1000, beat=stepDuration(nextPosition,j)*4;
+    if(p>=0){
+      const send=(bytes,t=when)=>{const id=setTimeout(()=>{pendingMidi.delete(id);if(playing&&midiPort)midiPort.send(bytes);},Math.max(0,t-performance.now()));pendingMidi.add(id);};
+      for(let l=3;l<defs.length;l++){const v=getVal(l,4,j,p);if(v==null)continue;const cc=defs[l][3];send(cc===-1?[224,v&127,v>>7]:[176,cc,cc===64?v*127:v]);}
+      visitStep(nextPosition,j,(r,v)=>{
+        const inv=!!layers[p+':mode:'+r+':'+j],vel=getVal(0,r,j,p)??Math.max(1,Math.round(v*127/9));if(!vel)return;
+        if(r<4){const n=[36,38,inv?42:46,39][r],count=inv?(r===1?8:r===2?1:2):1,spacing=beat*1000/count;for(let k=0;k<count;k++){send([153,n,vel],when+k*spacing);send([137,n,0],when+k*spacing+Math.min(30,spacing*.5));}}
+        else{const n=getVal(1,r,j,p)??pitchNotes[v-1];if(n==null)return;const old=held.get(r);if(old!=null)send([128,old,0]);send([144,n,vel]);held.set(r,n);const dur=getVal(2,r,j,p);if(inv||dur!=null){send([128,n,0],when+beat*1000*(dur==null?1:Math.max(.01,dur/127)));held.delete(r);}}
+      },([n,ms,v],r)=>{send([144,n,v]);send([128,n,0],when+ms);});
+    }
+    visualQueue.push({time:nextTime, position:nextPosition, step:nextStep});
+    nextTime+=stepDuration(nextPosition,nextStep);
+    nextStep=(nextStep+1)%16;
+    if (!nextStep) nextPosition=(nextPosition+1)%length;
+  }
+}
+
+function animate() {
+  while (visualQueue.length && visualQueue[0].time<=audio.currentTime) {
+    const current=visualQueue.shift();
+    if (pos!==current.position) showPosition(current.position);
+    step=current.step;
+    sg4Phase=(sg4Phase+1)%letters.length;
+    if (step%4===0) titleTick++;
+    draw();
+  }
+  if (playing) frame=requestAnimationFrame(animate);
+}
+
+function stop() {
+  midiPanic();
+  run++;
+  playing=false; starting=false;
+  clearInterval(timer);
+  cancelAnimationFrame(frame);
+  visualQueue.length=0; pendingJump=null;
+  for (const voice of voices) voice.stop();
+  voices.clear();
+}
+
+async function toggle() {
+  if (playing || starting) {
+    stop(); draw(); return;
+  }
+  closeCod();
+  starting=true;
+  const token=++run;
+  try {
+    await prepareAudio();
+    if (token!==run) return;
+    starting=false; playing=true; titleTick=0;
+    nextTime=audio.currentTime+.03;
+    nextPosition=pos; nextStep=0; pendingJump=null;
+    schedule();
+    timer=setInterval(schedule,25);
+    frame=requestAnimationFrame(animate);
+    draw();
+  } catch (error) {
+    if (token!==run) return;
+    stop();
+    notice(error.message,'MIDI COULD NOT START');
+  }
+}
+
+function drawCodEntry() {
+  const field=$('code'), hex=field.value;
+  const start=field.selectionStart??hex.length, end=field.selectionEnd??start;
+  text('COD#'+(slot+1)+': ',0,180);
+  for (let i=0;i<16;i++) {
+    const active=start===end?i===Math.min(start,15):i>=start&&i<end;
+    text(hex[i]||'-',56+i*8,180,active);
+  }
+  text('ENTER',200,180);
+}
+
+function clickCodEntry(x,y) {
+  const field=$('code');
+  field.focus();
+  if (y>=180 && x>=56 && x<184) {
+    const index=Math.min(field.value.length,Math.floor((x-56)/8));
+    field.setSelectionRange(index,Math.min(index+1,field.value.length));
+  }
+  draw();
+}
+
+function fillCodFields() {
+  $('slot').value=slot;
+  $('profile').value=codes[slot].profile;
+  $('code').value=codes[slot].bytes.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+  draw();
+}
+
+function openCod(index=slot, fromStep=false) {
+  if (playing || starting) return;
+  if (mode!=='cod') codReturnArea=keyboardArea;
+  slot=index;
+  mode='cod';
+  $('slot').disabled=fromStep;
+  $('entry').setAttribute('data-inline',String(fromStep));
+  $('entry').hidden=false;
+  $('status').textContent='';
+  fillCodFields();
+  if (fromStep) $('code').value='';
+  $('code').focus();
+  $('code').select();
+  draw();
+}
+
+function closeCod() {
+  if (mode!=='cod') return;
+  mode='';
+  $('entry').hidden=true;
+  c.focus();
+  keyboardArea=codReturnArea;
+  codReturnArea=null;
+  draw();
+}
+
+function enteredBytes() {
+  const hex=$('code').value.trim();
+  return /^[0-9a-f]{16}$/i.test(hex) ? hex.match(/../g).map(v=>parseInt(v,16)) : [];
+}
+
+function storeCod(bytes, profile, target, label) {
+  if (!validBytes(bytes,profile)) {
+    notice('Invalid COD. Use eight bytes with wave, level, and noise in range for the selected FORGE version.');
+    return false;
+  }
+  codes[target]={profile, bytes};
+  delete codBuffers[target];
+  if (mode==='cod' && slot===target) fillCodFields();
+  notice(label);
+  auditionCode(bytes,profile);
+  return true;
+}
+
+async function auditionCode(bytes,profile) {
+  const token=run;
+  try {
+    await prepareAudio();
+    if (token===run && !playing && !starting) midiStep([[60,100]],audio.currentTime+.01,.2);
+  } catch (error) { notice(error.message); }
+}
+
+function downloadFile(blob,filename) {
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=filename;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+let filenameAction;
+const filenameDialog=$('filenameDialog'), filenameField=$('filename');
+
+function requestFilename(title,extension,action) {
+  if (filenameDialog.open) return;
+  filenameAction={extension,action};
+  $('filenameTitle').textContent=title;
+  $('filenameExtension').textContent=extension;
+  filenameField.value=songName;
+  filenameField.setCustomValidity('');
+  filenameDialog.showModal();
+  filenameField.focus();
+  filenameField.select();
+}
+
+filenameField.oninput=()=>filenameField.setCustomValidity('');
+filenameDialog.oncancel=()=>{ filenameAction=null; };
+$('filenameCancel').onclick=()=>{
+  filenameAction=null;
+  filenameDialog.close();
+};
+$('filenameForm').onsubmit=event=>{
+  event.preventDefault();
+  if (!filenameAction) return;
+  const {extension,action}=filenameAction;
+  const suffix=extension==='.wav'?/\.wav$/i:/(?:\.box)?\.json$/i;
+  const stem=filenameField.value.trim().replace(suffix,'').trim();
+  if (!stem || /[<>:"/\\|?*\x00-\x1f]|[. ]$/.test(stem)) {
+    filenameField.setCustomValidity('Enter a filename without reserved characters.');
+    filenameField.reportValidity();
+    return;
+  }
+  filenameAction=null;
+  filenameDialog.close();
+  action(stem+extension);
+};
+
+function save() {
+  requestFilename('Save BOX song','.BOX.json',filename=>{
+    const data={format:'MC6847BOX-WEB', version:1, songName, bpm, length, bank, arr, codes, pos, pat, selected, muted, solo, convertedBars, importedBpm, parameterLayers:layers};
+    downloadFile(new Blob([JSON.stringify(data)],{type:'application/json'}),filename);
+    notice('Downloaded '+filename,'SONG SAVED');
+  });
+}
+
+function encodeWav(samples) {
+  const bytes=new ArrayBuffer(44+samples.length*2);
+  const header=new DataView(bytes);
+  function tag(offset,value) {
+    for (let i=0;i<4;i++) header.setUint8(offset+i,value.charCodeAt(i));
+  }
+  tag(0,'RIFF'); header.setUint32(4,bytes.byteLength-8,true); tag(8,'WAVE');
+  tag(12,'fmt '); header.setUint32(16,16,true);
+  header.setUint16(20,1,true); header.setUint16(22,1,true);
+  header.setUint32(24,dacRate,true); header.setUint32(28,dacRate*2,true);
+  header.setUint16(32,2,true); header.setUint16(34,16,true);
+  tag(36,'data'); header.setUint32(40,samples.length*2,true);
+  for (let i=0;i<samples.length;i++) header.setInt16(44+i*2,dacCode(samples[i])*1024,true);
+  return new Blob([bytes],{type:'audio/wav'});
+}
+
+function walkSong(visit) {
+  let time=0;
+  for (let position=0;position<length;position++) {
+    for (let column=0;column<16;column++) {
+      visit(position,column,time);
+      time+=stepDuration(position,column);
+    }
+  }
+  return time;
+}
+
+async function renderSongWav() {
+  const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  if (!Offline) throw new Error('This browser does not support offline audio export.');
+  let tail=0;
+  const duration=walkSong((position,column,time)=>visitStep(position,column,
+    (track,value)=>{
+      const sound=track===3?codes[value-1]:{bytes:voiceSpecs[track],profile:'forge'};
+      tail=Math.max(tail,time+sampleDuration(sound.bytes,sound.profile));
+    },
+    pitch=>{tail=Math.max(tail,time+pitchDuration(pitch[1])+.1);}));
+  const sampleCount=Math.ceil(Math.max(duration,tail)*dacRate);
+  if (sampleCount>100000000) throw new Error('This song is too long to export in one WAV file.');
+  const context=new Offline(1,sampleCount,dacRate);
+  const standard=createStandardBuffers(context);
+  const library=codes.map(({bytes,profile})=>synthesize(bytes,profile,context));
+  walkSong((position,column,time)=>visitStep(position,column,
+    (track,value)=>{
+      if (track===3) trigger(library[value-1],time,1,context,context.destination);
+      else playStandardStep(standard,track,value,time,context,context.destination);
+    },
+    (pitch,track,value)=>playPitchedStep(pitch,track,value,time,context,context.destination)));
+  const rendered=await context.startRendering();
+  return encodeWav(rendered.getChannelData(0));
+}
+
+const within=(value,min,max)=>Number.isInteger(value)&&value>=min&&value<=max;
+const arrayOf=(values,size,predicate)=>Array.isArray(values)&&values.length===size&&values.every(predicate);
+function loadSong(data, filename) {
+  const bankSize=data?.bank?.length;
+  const positionCount=data?.arr?.length;
+  if (!data || data.format!=='MC6847BOX-WEB' || data.version!==1 ||
+      typeof data.songName!=='string' || !/^[A-Z0-9_]{1,9}$/.test(data.songName) ||
+      (positionCount!==maxPositions && positionCount!==999) ||
+      !within(data.bpm,30,300) || !within(data.length,1,positionCount) || !within(data.pos,0,positionCount-1) ||
+      (bankSize!==8 && bankSize!==letters.length) ||
+      !within(data.pat,0,bankSize-1) || !within(data.selected,0,7) ||
+      !arrayOf(data.bank,bankSize,p=>arrayOf(p,8,r=>arrayOf(r,16,v=>within(v,0,9)))) ||
+      !arrayOf(data.arr,positionCount,v=>v==='0'||(typeof v==='string'&&v.length===1&&
+        letters.indexOf(v)>=0&&letters.indexOf(v)<bankSize)) ||
+      !arrayOf(data.codes,9,item=>item&&validBytes(item.bytes,item.profile)) ||
+      !arrayOf(data.muted,8,v=>typeof v==='boolean') || !validConvertedSong(data) ||
+      (data.solo!==null && !within(data.solo,0,7))) {
+    throw new Error('Invalid or unsupported BOX song file.');
+  }
+  stop();
+  closeCod();
+  ({bank,arr,codes,pos,pat,selected,muted,solo,length,bpm,songName}=data);
+  layers={}; if(data.parameterLayers&&typeof data.parameterLayers==='object')for(const [k,v] of Object.entries(data.parameterLayers)){if(/^\d+:mode:[0-7]:\d+$/.test(k)&&typeof v==='boolean')layers[k]=v;else if(/^\d+:[0-6]:[0-7]:\d+$/.test(k)&&Number.isInteger(v)&&v>=0&&v<=16383)layers[k]=v;} displaySongName=filenameTitle(filename);
+  bank=[...bank];
+  while (bank.length<letters.length) bank.push(emptyPattern());
+  arr=arr.slice(0,maxPositions);
+  length=Math.min(length,maxPositions);
+  if (pos>=maxPositions) showPosition(maxPositions-1);
+  convertedBars=data.convertedBars?.slice(0,maxPositions)??null;
+  importedBpm=data.importedBpm??null;
+  step=0; titleTick=0; codBuffers=[];
+  sync();
+  draw();
+}
+for (let i=0;i<9;i++) $('slot').add(new Option('Slot '+(i+1),i));
+$('slot').onchange=()=>{ slot=+$('slot').value; fillCodFields(); };
+$('code').oninput=()=>{
+  const field=$('code'), position=field.selectionStart;
+  const normalized=field.value.toUpperCase().replace(/[^0-9A-F]/g,'').slice(0,16);
+  if (normalized!==field.value) {
+    field.value=normalized;
+    field.setSelectionRange(position,position);
+  }
+  draw();
+};
+$('code').onkeyup=draw;
+$('profile').onchange=draw;
+function storeEnteredCode() {
+  return storeCod(enteredBytes(),$('profile').value,slot,'Stored COD slot '+(slot+1)+'.');
+}
+$('store').onclick=storeEnteredCode;
+$('code').onkeydown=event=>{
+  if (event.key!=='Enter') return;
+  event.preventDefault();
+  if (!event.repeat && storeEnteredCode()) closeCod();
+};
+$('audition').onclick=()=>{
+  const bytes=enteredBytes(), profile=$('profile').value;
+  if (!validBytes(bytes,profile)) { notice('Enter a valid COD before auditioning.'); return; }
+  auditionCode(bytes,profile);
+};
+$('import').onclick=()=>$('codFile').click();
+$('codFile').onchange=async()=>{
+  const input=$('codFile'), file=input.files[0], target=slot, profile=$('profile').value;
+  input.value='';
+  if (!file) return;
+  if (file.size!==8) { notice('A COD file must contain exactly eight bytes.'); return; }
+  try {
+    const bytes=[...new Uint8Array(await file.arrayBuffer())];
+    if (!playing && mode==='cod') storeCod(bytes,profile,target,'Imported '+file.name+' into COD slot '+(target+1)+'.');
+  } catch { notice('Could not read the COD file.'); }
+};
+$('songFile').onchange=async()=>{
+  const input=$('songFile'), file=input.files[0];
+  input.value='';
+  if (!file) return;
+  try {
+    if (file.size>16000000) throw new Error('The BOX song file is too large.');
+    loadSong(JSON.parse(await file.text()),file.name);
+    notice('Loaded '+file.name,'SONG LOADED');
+    c.focus();
+  } catch (error) {
+    notice(error instanceof SyntaxError?'Invalid BOX song JSON.':error.message,'LOAD FAILED');
+  }
+};
+$('cod').onclick=()=>openCod();
+$('cancel').onclick=closeCod;
+$('play').onclick=()=>{c.focus(); toggle();};
+$('prev').onclick=()=>go((pendingJump??pos)-1);
+$('next').onclick=()=>go((pendingJump??pos)+1);
+$('reset').onclick=()=>{if (confirm('Reload the demo and discard the current unsaved edits?')) {reset(); c.focus();}};
+$('clearStep').onclick=()=>assign('0');
+$('solo').onclick=()=>selectTrack(selected,true);
+$('save').onclick=save;
+$('exportWav').onclick=()=>{
+  if (!$('exportWav').disabled) requestFilename('Export WAV','.wav',exportWav);
+};
+async function exportWav(filename) { notice('MIDI edition: record the Roland audio externally.','WAV NOT AVAILABLE'); }
+async function legacyExportWav(filename) {
+  const button=$('exportWav');
+  button.disabled=true;
+  notice('Rendering '+filename+' from position 001.');
+  try {
+    downloadFile(await renderSongWav(),filename);
+    notice('Downloaded '+filename,'WAV SAVED');
+  } catch (error) {
+    notice(error.message,'WAV EXPORT FAILED');
+  } finally {
+    button.disabled=false;
+  }
+}
+$('load').onclick=()=>$('songFile').click();
+$('len').onchange=()=>{
+  length=Math.max(1,Math.min(maxPositions,Math.floor(Number($('len').value))||1));
+  sync(); draw();
+};
+$('position').onchange=()=>{
+  go(Math.max(1,Math.min(maxPositions,Math.floor(Number($('position').value))||1))-1);
+  sync();
+};
+
+c.onclick=event=>{
+  if (bossMode) return;
+  const {patternGridX,trackLabelX,songGridX,songFocusX}=currentLayout();
+  const bounds=c.getBoundingClientRect();
+  const x=(event.clientX-bounds.left)*256/bounds.width, y=(event.clientY-bounds.top)*192/bounds.height;
+  if (mode==='cod') { clickCodEntry(x,y); return; }
+  c.focus();
+  if (borderMode<2 && x>=248) {
+    window.open(issuesUrl,'_blank','noopener');
+    return;
+  } else if (showHotKeys && y>=fileRowY && y<fileRowY+12 && x>=saveX && x<saveX+48) {
+    save();
+  } else if (showHotKeys && y>=fileRowY && y<fileRowY+12 && x>=loadX && x<loadX+48) {
+    $('load').click();
+  } else if (showHotKeys && y>=fileRowY && y<fileRowY+12 && x>=wavX && x<wavX+40) {
+    $('exportWav').click();
+  } else if (borderMode!==3 && y>=24 && y<36 && x>=songFocusX && x<songGridX) {
+    focusSongGrid();
+    return;
+  } else if (x>=transportX && x<transportX+48 && y>=transportY && y<transportY+24) {
+    if ((y<transportY+12)!==(playing||starting)) toggle();
+  } else if (x>=tempoX && x<tempoX+72 && y>=tempoY && y<tempoY+12) {
+    if (x<tempoX+24) bpm=Math.min(300,bpm+1);
+    if (x>=tempoX+48) bpm=Math.max(30,bpm-1);
+  } else if (x>=trackLabelX && x<trackLabelX+48 && y>=84 && y<180) {
+    keyboardArea='tracks';
+    selectTrack(Math.floor((y-84)/12));
+  } else if (x>=stepGridX && x<stepGridX+16*stepCellWidth && y>=84 && y<180) {
+    keyboardArea='steps';
+    selected=Math.floor((y-84)/12);
+    stepCursor=Math.floor((x-stepGridX)/stepCellWidth);
+    if(!paramMode)changeStep(1);
+    sync();
+  } else if (x>=patternGridX && x<patternGridX+32 && y>=patternGridY && y<patternGridY+48) {
+    keyboardArea='banks';
+    const bankIndex=Math.floor((y-patternGridY)/12)*4+Math.floor((x-patternGridX)/8);
+    assign(letters[bankIndex]);
+  } else if (x>=songGridX && x<songGridX+32 && y>=36 && y<180) {
+    keyboardArea='song';
+    const target=Math.floor(pos/48)*48+Math.floor((y-36)/12)*4+Math.floor((x-songGridX)/8);
+    if (target<maxPositions) go(target);
+  } else if (y>=180) {paramMode=!paramMode;keyboardArea='steps';}
+  draw();
+};
+c.onblur=()=>{
+  keyboardArea=null;
+  draw();
+};
+
+const arrowMoves={
+  ARROWLEFT:[-1,0], ARROWRIGHT:[1,0], ARROWUP:[0,-1], ARROWDOWN:[0,1]
+};
+
+document.addEventListener('keydown',event=>{
+  if (filenameDialog.open) return;
+  if (bossMode) {
+    if (!event.repeat) toggleBoss();
+    event.preventDefault();
+    return;
+  }
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey) return;
+  const key=event.key.toUpperCase();
+  const editing=event.target.closest('input,select,textarea,[contenteditable]');
+  if (key==='B' && !event.altKey && !editing) {
+    if (!event.repeat) toggleBoss();
+    event.preventDefault();
+    return;
+  }
+  if (event.key==='Escape' && mode==='cod') { closeCod(); return; }
+  if (editing) return;
+  if(key==='P'&&event.shiftKey){paramMode=!paramMode;c.focus();keyboardArea='steps';draw();event.preventDefault();return;}
+  if(paramMode){
+    if(key==='ESCAPE'||key==='P'){paramMode=false;}
+    else if(key==='['||key===']'){layer=(layer+(key===']'?1:defs.length-1))%defs.length;}
+    else if(Object.hasOwn(arrowMoves,key)){keyboardArea='steps';moveCursor(...arrowMoves[key]);}
+    else if(/^[0-9]$/.test(key))setDigit(Number(key));
+    else if(key==='V'&&!playing&&!starting&&supported(layer,selected)){const v=prompt(defs[layer][0]+' (0-'+defs[layer][1]+')',getVal(layer,selected,stepCursor)??'');if(v!==null&&v.trim()!==''&&Number.isFinite(Number(v))) {putVal(layer,selected,stepCursor,Number(v));if(layer===0)bank[pat][selected][stepCursor]=Math.max(1,Math.round(Number(v)*9/127));}}
+    else if(key==='T')scope=(scope+1)%scopes.length;
+    else if(key==='A')allLayers=!allLayers;
+    else if(key==='+'||key==='='||key==='-')bulk(key==='-'?-1:1);
+    else if(key==='C')copyStep();
+    else if(key==='J')pasteStep();
+    else if(key==='DELETE'&&!playing&&!starting)putVal(layer,selected,stepCursor,null);
+    else if(key===' '){if(!event.repeat)toggle();}
+    else return;
+    draw();event.preventDefault();return;
+  }
+  const digit=Number(key);
+  const trackKey=Number.isInteger(digit)&&digit>=1&&digit<=8;
+  if (event.altKey) return;
+  else if ((key==='TAB'||key==='[') && event.target===c) {
+    if (key==='TAB' && event.shiftKey) return;
+    const current=keyboardAreas.indexOf(keyboardArea);
+    const index=key==='TAB'?current+1:current<=0?keyboardAreas.length-1:current-1;
+    if (index>=keyboardAreas.length) return;
+    keyboardArea=keyboardAreas[index];
+    draw();
+  }
+  else if (Object.hasOwn(arrowMoves,key) && event.target===c) {
+    const [horizontal,vertical]=arrowMoves[key];
+    moveCursor(horizontal,vertical);
+  }
+  else if (key==='=' || key==='+' || key==='-') {
+    const delta=key==='-'?-1:1;
+    if (keyboardArea==='steps' && event.target===c) changeStep(delta);
+    else bpm=Math.max(30,Math.min(300,bpm+delta));
+    draw();
+  }
+  else if (key==='ENTER' && event.target===c) {
+    if (event.repeat) return;
+    if (keyboardArea==='banks') assign(letters[pat]);
+    else if (keyboardArea==='steps'&&!playing&&!starting&&rowsAt(pos,pat)[selected][stepCursor]) {const k=pat+':mode:'+selected+':'+stepCursor;layers[k]=!layers[k];draw();}
+  }
+  else if (key===' ') { if (!event.repeat) toggle(); }
+  else if (key==='Q') {
+    if (!event.repeat) {
+      c.focus();
+      keyboardArea='banks';
+      draw();
+    }
+  }
+  else if (key==='Z') { if (!event.repeat) focusSongGrid(); }
+  else if (key==='W') { if (!event.repeat) $('exportWav').click(); }
+  else if (key==='X') {
+    if (!event.repeat) {
+      borderMode=(borderMode+1)%borderNames.length;
+      borderStart=tick;
+      setHotKeys(borderMode!==3);
+      notice('Border: '+borderNames[borderMode]);
+      draw();
+    }
+  }
+  else if (key==='G') {
+    if (!event.repeat && borderMode!==4) {
+      sg4Mode=!sg4Mode;
+      notice(sg4Mode?'SG4 display on.':'SG4 display off.');
+      draw();
+    }
+  }
+  else if (key==='P') {
+    if (!event.repeat && !playing && !starting) toggle();
+  }
+  else if (key==='S') {
+    if (!event.repeat && (playing || starting)) toggle();
+  }
+  else if (key==='H') {
+    if (!event.repeat) {
+      setHotKeys(!showHotKeys);
+      draw();
+    }
+  }
+  else if (key==='U') { if (!event.repeat) selectTrack(selected,true); }
+  else if (key==='V') { if (!event.repeat) save(); }
+  else if (key==='L') { if (!event.repeat) $('load').click(); }
+  else if (key.length===1 && letters.includes(key)) assign(key);
+  else if (trackKey) { if (!event.repeat) selectTrack(digit-1); }
+  else if (key==='ARROWRIGHT') go((pendingJump??pos)+1);
+  else if (key==='ARROWLEFT') go((pendingJump??pos)-1);
+  else if (key==='BACKSPACE') assign('0');
+  else return;
+  event.preventDefault();
+});
+
+function validConvertedSong(data) {
+  if (data.convertedBars==null) return data.importedBpm==null;
+  return within(data.importedBpm,30,300) && arrayOf(data.convertedBars,data.arr.length,bar=>
+    bar===null || (bar && arrayOf(bar.rows,8,row=>arrayOf(row,16,v=>within(v,0,9))) &&
+      arrayOf(bar.tempo,16,v=>typeof v==='number' && v>=15 && v<=600) &&
+      arrayOf(bar.pitches,128,cell=>cell===null || (Array.isArray(cell) && cell.length<=12 &&
+        cell.every(note=>Array.isArray(note) && note.length===3 && within(note[0],0,127) &&
+          within(note[1],25,120000) && within(note[2],1,127))))));
+}
+
+function pitchDuration(milliseconds) {
+  return Math.max(.025,milliseconds/1000*importedBpm/bpm);
+}
+
+function playPitchedStep([pitch,milliseconds,velocity],track,strength,when,context=audio,destination=master) {
+  const voice=context.createOscillator(), gain=context.createGain();
+  const duration=pitchDuration(milliseconds);
+  const release=when+duration;
+  voice.type=['sine','sawtooth','square','triangle'][track-4];
+  voice.frequency.value=440*2**((pitch-69)/12);
+  const level=velocity/127*strength/9*(track===6?.035:.065);
+  gain.gain.setValueAtTime(0,when);
+  gain.gain.linearRampToValueAtTime(level,when+.008);
+  if (track===4) gain.gain.setTargetAtTime(level*.28,when+.009,.24);
+  gain.gain.setTargetAtTime(0,release,.018);
+  voice.connect(gain).connect(destination);
+  if (context===audio) voices.add(voice);
+  voice.onended=()=>{voices.delete(voice);voice.disconnect();gain.disconnect();};
+  voice.start(when);
+  voice.stop(release+.1);
+}
+
+
+reset();
+setInterval(()=>{
+  if (bossMode) return;
+  tick++;
+  if (!playing && !mode) draw();
+},220);
+setInterval(()=>{
+  if (!bossMode) rightCrawlTick++;
+},333);
+
+
+
+</script>
+</body>
+</html>

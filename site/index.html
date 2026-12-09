@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <title>Color Music Studio — Test Portal</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #11131a;
+      color: #f2f4f8;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      background: radial-gradient(ellipse at top, #252b3b 0, #11131a 55rem);
+    }
+
+    main {
+      width: min(100% - 28px, 980px);
+      margin: 0 auto;
+      padding: 32px 0 56px;
+    }
+
+    h1, h2, p { margin-top: 0; }
+
+    h1 {
+      margin-bottom: 8px;
+      font-size: clamp(2rem, 8vw, 3.5rem);
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+    }
+
+    .intro { color: #c5cbda; font-size: 1.1rem; }
+
+    .notice {
+      margin: 24px 0;
+      padding: 18px;
+      border: 1px solid #53627d;
+      border-left: 5px solid #8ccf68;
+      border-radius: 12px;
+      background: #1b2130;
+      color: #e6eaf2;
+    }
+
+    .notice p:last-child { margin-bottom: 0; }
+    .notice strong { color: #b6ed92; }
+
+    ol {
+      padding-left: 1.4rem;
+      color: #d6dae4;
+    }
+
+    li { margin: 8px 0; padding-left: 3px; }
+
+    section { margin-top: 34px; }
+
+    h2 {
+      margin-bottom: 14px;
+      font-size: 1.35rem;
+    }
+
+    .apps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+      gap: 14px;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-height: 190px;
+      padding: 18px;
+      border: 1px solid #3c465b;
+      border-radius: 14px;
+      background: #191e29;
+    }
+
+    .app h3 { margin: 0 0 7px; font-size: 1.13rem; }
+    .app p { flex: 1; margin-bottom: 16px; color: #c3cada; line-height: 1.45; }
+
+    .tag {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: #2a3545;
+      color: #cfdbeb;
+      font-size: .78rem;
+      font-weight: 650;
+    }
+
+    .tag.phone { background: #203728; color: #c8f2b5; }
+    .tag.desktop { background: #3b2b20; color: #ffdfb6; }
+
+    .launch {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: 9px;
+      background: #b6ed92;
+      color: #172012;
+      font-weight: 750;
+      text-decoration: none;
+    }
+
+    .launch:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .launch:hover { background: #c9f5ac; }
+
+    footer {
+      margin-top: 34px;
+      padding-top: 18px;
+      border-top: 1px solid #353d4c;
+      color: #aeb6c5;
+      font-size: .92rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 480px) {
+      main { padding-top: 24px; }
+      .app { min-height: 0; }
+      .app p { margin-bottom: 18px; }
+      .launch { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Color Music Studio</h1>
+      <p class="intro">A simple place to try the browser-based music and graphics tools.</p>
+    </header>
+
+    <div class="notice">
+      <strong>Using an iPhone?</strong>
+      <ol>
+        <li>Open this page in Safari, then tap an app’s green button.</li>
+        <li>Use the controls on the app page. If it asks to enable audio, tap that button and allow audio.</li>
+        <li>For COLORRB, tap <strong>Enable Audio</strong>, then choose an <code>.rbs</code> song file from Files to test playback. No demo songs are bundled.</li>
+      </ol>
+      <p>The COLORBOX MIDI tools need a desktop browser and operating system with Web MIDI support. They will not work on iPhone or iPad.</p>
+    </div>
+
+    <section aria-labelledby="visual-tools">
+      <h2 id="visual-tools">Touch-friendly tools</h2>
+      <div class="apps">
+        <article class="app">
+          <span class="tag phone">iPhone friendly</span>
+          <h3>MC6847 Color Box</h3>
+          <p>Draw and explore graphics in the MC6847-inspired color display.</p>
+          <a class="launch" href="apps/color-music-studio/mc6847-box.html">Open Color Box</a>
+        </article>
+        <article class="app">
+          <span class="tag phone">iPhone friendly</span>
+          <h3>CoCo SG4 Studio</h3>
+          <p>Create and edit SG4-style screen artwork with touch controls.</p>
+          <a class="launch" href="apps/color-music-studio/coco-sg4-studio.html">Open SG4 Studio</a>
+        </article>
+        <article class="app">
+          <span class="tag phone">iPhone friendly</span>
+          <h3>COLORBOX-WEB</h3>
+          <p>Try the standalone Color Box browser app.</p>
+          <a class="launch" href="apps/colorbox/web.html">Open COLORBOX-WEB</a>
+        </article>
+        <article class="app">
+          <span class="tag phone">iPhone friendly</span>
+          <h3>COLORFORGE — Rev 34</h3>
+          <p>Test the latest standalone ColorForge browser version.</p>
+          <a class="launch" href="apps/colorforge/index.html">Open COLORFORGE</a>
+        </article>
+        <article class="app">
+          <span class="tag phone">iPhone friendly</span>
+          <h3>COLORPAD</h3>
+          <p>Open the ColorPad browser instrument and try its on-screen controls.</p>
+          <a class="launch" href="apps/colorpad/index.html">Open COLORPAD</a>
+        </article>
+        <article class="app">
+          <span class="tag phone">iPhone friendly</span>
+          <h3>COLORRB — V2.7F5W</h3>
+          <p>Explore the ReBirth-style workstation. Upload an RBS song file you have permission to use for audio playback.</p>
+          <a class="launch" href="apps/colorrb/index.html">Open COLORRB</a>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="midi-tools">
+      <h2 id="midi-tools">Desktop-only MIDI tools</h2>
+      <div class="apps">
+        <article class="app">
+          <span class="tag desktop">Desktop required</span>
+          <h3>COLORBOX-MIDI</h3>
+          <p>Requires a desktop browser and a connected or virtual MIDI device supported by Web MIDI.</p>
+          <a class="launch" href="apps/colorbox/midi.html">Open COLORBOX-MIDI</a>
+        </article>
+        <article class="app">
+          <span class="tag desktop">Desktop required</span>
+          <h3>COLORBOX-MIDI Demo</h3>
+          <p>Try the MIDI demo in a desktop browser with Web MIDI support.</p>
+          <a class="launch" href="apps/colorbox/midi-demo.html">Open MIDI Demo</a>
+        </article>
+      </div>
+    </section>
+
+    <footer>
+      <p>These are test copies of the browser apps. The source repositories remain private. Third-party song archives and tracks are not included; COLORRB can load a song file selected from your device.</p>
+    </footer>
+  </main>
+</body>
+</html>

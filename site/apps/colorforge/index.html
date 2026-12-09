@@ -1,0 +1,213 @@
+<!doctype html><html><meta charset=utf-8><title>MC6847FORGE-WEB    DEMO</title><style>body{background:#151515;color:#aaa;font:14px monospace;text-align:center}canvas{width:min(96vw,256px);height:auto;image-rendering:pixelated;background:black;display:block;margin:20px auto}@media (min-width:534px){canvas{width:512px}}@media (min-width:800px){canvas{width:768px}}@media (min-width:1067px) and (min-height:880px){canvas{width:1024px}}button{font:inherit}#manualLink,#bugReport{color:#00df00;background:#000;padding:.15em .4em}input{font:inherit}@media screen{#printSpecs{display:none}}@media print{body{background:white;color:black;text-align:left;font:10pt monospace}body>*{display:none!important}#printSpecs{display:block!important}table{border-collapse:collapse;width:100%}td{border:1px solid #777;padding:5px} @page{size:landscape;margin:12mm}}</style><canvas id=c width=256 height=192 tabindex=0 aria-label="MC6847FORGE-WEB synthesizer"></canvas><button id=start>START / ENABLE AUDIO</button><p id=controlLegend hidden>1–9 select • A E D F V T N W select parameter • arrows adjust • SPACE audition • R randomize • S save • L load • P print • O export WAV • C enter code • <button id=crawlControl type=button aria-label="Cycle crawl display">X</button> <span id=crawlMode>Welcome</span></p><p><a id=manualLink href="https://github.com/davaughan1970/MC6847FORGE-WEB_DEMO/blob/main/docs/MC6847FORGE-Home-Operators-Manual.pdf">Home Operator&#39;s Manual</a> <a id=bugReport href="https://github.com/davaughan1970/MC6847FORGE-WEB_DEMO/issues">Report bugs on GitHub</a></p><input id=file type=file accept='.cod' hidden><script>
+const c=document.getElementById('c'),file=document.getElementById('file'),start=document.getElementById('start');c.addEventListener('pointerdown',()=>c.focus({preventScroll:true}));const ctx=c.getContext('2d'),green='#00df00';
+/*
+MC6847 bitmap data adapted from floooh/chips/chips/mc6847.h.
+The row bytes are unchanged and stored as hexadecimal strings.
+https://github.com/floooh/chips/blob/master/chips/mc6847.h
+
+    Copyright (c) 2018 Andre Weissflog
+    This software is provided 'as-is', without any express or implied warranty.
+    In no event will the authors be held liable for any damages arising from the
+    use of this software.
+    Permission is granted to anyone to use this software for any purpose,
+    including commercial applications, and to alter it and redistribute it
+    freely, subject to the following restrictions:
+        1. The origin of this software must not be misrepresented; you must not
+        claim that you wrote the original software. If you use this software in a
+        product, an acknowledgment in the product documentation would be
+        appreciated but is not required.
+        2. Altered source versions must be plainly marked as such, and must not
+        be misrepresented as being the original software.
+        3. This notice may not be removed or altered from any source
+        distribution.
+*/
+const cocoGlyphs=[
+  "0000001C22021A2A2A1C0000",
+  "000000081422223E22220000",
+  "0000003C12121C12123C0000",
+  "0000001C22202020221C0000",
+  "0000003C12121212123C0000",
+  "0000003E20203820203E0000",
+  "0000003E2020382020200000",
+  "0000001E20202622221E0000",
+  "0000002222223E2222220000",
+  "0000001C08080808081C0000",
+  "0000000202020222221C0000",
+  "000000222428302824220000",
+  "0000002020202020203E0000",
+  "00000022362A2A2222220000",
+  "00000022322A262222220000",
+  "0000003E22222222223E0000",
+  "0000003C22223C2020200000",
+  "0000001C2222222A241A0000",
+  "0000003C22223C2824220000",
+  "0000001C22100804221C0000",
+  "0000003E0808080808080000",
+  "0000002222222222221C0000",
+  "000000222222141408080000",
+  "0000002222222A2A36220000",
+  "000000222214081422220000",
+  "000000222214080808080000",
+  "0000003E02040810203E0000",
+  "000000382020202020380000",
+  "000000202010080402020000",
+  "0000000E02020202020E0000",
+  "000000081C2A080808080000",
+  "0000000008103E1008000000",
+  "000000000000000000000000",
+  "000000080808080800080000",
+  "000000141414000000000000",
+  "000000141436003614140000",
+  "000000081E201C023C080000",
+  "000000323204081026260000",
+  "000000102828102A241A0000",
+  "000000181818000000000000",
+  "000000081020202010080000",
+  "000000080402020204080000",
+  "00000000081C3E1C08000000",
+  "0000000008083E0808000000",
+  "000000000000303010200000",
+  "0000000000003E0000000000",
+  "000000000000000030300000",
+  "000000020204081020200000",
+  "000000182424242424180000",
+  "0000000818080808081C0000",
+  "0000001C22021C20203E0000",
+  "0000001C22020402221C0000",
+  "000000040C143E0404040000",
+  "0000003E203C0202221C0000",
+  "0000001C20203C22221C0000",
+  "0000003E0204081020200000",
+  "0000001C22221C22221C0000",
+  "0000001C22221E02021C0000",
+  "000000001818001818000000",
+  "000000181800181808100000",
+  "000000040810201008040000",
+  "00000000003E003E00000000",
+  "000000100804020408100000",
+  "000000182404080800080000"
+].map(glyph=>glyph.match(/../g).map(byte=>parseInt(byte,16)));
+const underscoreGlyph=[0,0,0,0,0,0,0,0,0,0x3e,0,0];
+function rect(x,y,w,h,col=green){ctx.fillStyle=col;ctx.fillRect(x,y,w,h)}
+function txt(x,y,s,inv=false){
+  [...s.toUpperCase()].forEach((ch,i)=>{
+    const code=ch.charCodeAt(0);
+    const glyph=ch==='_'?underscoreGlyph:
+      cocoGlyphs[code>=0x20&&code<=0x5f?code&0x3f:0x20];
+    const left=(x+i)*8,top=y*12;
+    if(inv)rect(left,top,8,12);
+    for(let row=0;row<12;row++){
+      for(let col=0;col<8;col++){
+        if(glyph[row] & (0x80>>col))rect(left+col,top+row,1,1,inv?'#000':green);
+      }
+    }
+  });
+}
+const names=['CLAP','RIM','SNARE2','COWBELL','TOM','LASER','ARCADE1','ARCADE2','GLITCH'],initial=[[2,3,90,70,55,12,55,128],[0,2,35,110,50,6,8,100],[1,3,140,40,60,18,50,100],[0,2,100,85,50,15,4,128],[2,0,160,18,60,20,8,80],[0,1,100,180,50,20,0,10],[0,2,80,90,50,12,0,200],[5,1,120,50,55,20,0,170],[0,3,50,200,50,8,63,30]],slots=names.map((name,i)=>({name,v:[...initial[i]],base:[...initial[i]]}));let sel=4,p=4,ac,source,mode='',entry='',status='',held=null;const waves=['SIN','SAW','SQR','NOZ'],keys='AEDFVTNW',max=[255,3,255,255,63,255,63,255],labels=['[A]TCK','WAV[E]','[D]CAY','[F]REQ','LE[V]L','[T]IME','[N]OIZ','S[W]EP'];const crawlText='MC6847FORGE-WEB is a standalone sound-effect synthesizer for the browser. It grew out of the native MC6847 project for the TRS-80 Color Computer (CoCo). The web edition carries forward the green-on-black display, keyboard-driven editing, and eight-byte COD format. It uses JavaScript and Web Audio for playback.   CLICK X FOR INSTRUCTIONS OR TO TURN OFF CRAWL';const crawlCells=[...(crawlText.toUpperCase()+'   ')].map(ch=>({ch,hot:false}));const crawlPath=[...Array.from({length:15},(_,i)=>[1,i]),...Array.from({length:30},(_,i)=>[i+1,15])];const manualText='INSTRUCTIONS. 1-9 SELECT SOUND. A E D F V T N W SELECT PARAMETER. LEFT/RIGHT CYCLE. UP/DOWN ADJUST. SPACE PLAY. R RANDOMIZE. C ENTER COD. S SAVE COD. L LOAD COD. O EXPORT WAV. P PRINT. B BOSS MODE. ENTER CONFIRM. ESC CANCEL. X NEXT CRAWL.   ';const manualCells=manualText.split(/(1-9|A E D F V T N W|LEFT\/RIGHT|UP\/DOWN|SPACE|ENTER(?= CONFIRM)|ESC(?= CANCEL)|(?<=\. )[RCSLOPBX](?= ))/).flatMap((part,i)=>[...part].map(ch=>({ch,hot:i%2===1&&ch!==' '})));let crawlOffset=0,displayMode=-1;const dirty=(s,i)=>s.v[i]!==s.base[i];let boss=false;const startupTitle='MC6847FORGE-WEB    DEMO';
+const sg4Glyphs={
+  D:[6,5,5,5,6], M:[17,27,21,17,17], C:[7,4,4,4,7], '6':[7,4,7,5,7],
+  '8':[7,5,7,5,7], '4':[5,5,7,1,1], '7':[7,1,2,2,2],
+  F:[7,4,6,4,4], O:[7,5,5,5,7], R:[6,5,6,5,5],
+  G:[7,4,5,5,7], E:[7,4,6,4,7], '-':[0,0,7,0,0],
+  W:[5,5,7,7,5], B:[6,5,6,5,6]
+};
+let startup=true;
+function drawStartup(){
+  rect(0,0,256,192,'#000');
+  const center=(row,text)=>txt(Math.floor((32-text.length)/2),row,text);
+  center(5,startupTitle);
+  center(10,'PRESS ENTER OR SPACE');
+}
+const measurementGlyphs={...sg4Glyphs,
+  A:[2,5,7,5,5], D:[6,5,5,5,6], T:[7,2,2,2,2],
+  V:[5,5,5,5,2], H:[5,5,7,5,5], Z:[7,1,2,4,7],
+  N:[5,7,7,7,5], L:[4,4,4,4,7], I:[7,2,2,2,7],
+  '0':[7,5,5,5,7], '1':[2,6,2,2,7], '2':[7,1,7,4,7],
+  '3':[7,1,7,1,7], '5':[7,4,7,1,7], '.':[0,0,0,0,2],
+  ' ':[0,0,0,0,0]
+};
+function drawMeasurements(){
+  const block=(x,y,w=1,h=1)=>rect(x*4,y*6,w*4,h*6);
+  const label=(x,y,text)=>{
+    for(const ch of text){
+      const width=ch==='M'?5:3;
+      measurementGlyphs[ch].forEach((row,dy)=>{
+        for(let dx=0;dx<width;dx++){
+          if(row & (1<<(width-1-dx)))block(x+dx,y+dy);
+        }
+      });
+      x+=width+1;
+    }
+  };
+  rect(0,0,256,192,'#000');
+  label(9,1,'DATA MONITOR');
+  block(0,7,64);
+  label(1,9,'V1 12.48V');
+  label(1,16,'I1 0.36A');
+  label(1,23,'F1 60.02HZ');
+  block(41,9,1,22);
+  label(45,10,'TRACE');
+  block(44,17,1,12);
+  block(44,28,19);
+  const trace=[24,24,23,21,20,21,23,24,24,23,22,21,21,23,24,23,21];
+  trace.forEach((y,i)=>{
+    const previous=i===0?y:trace[i-1];
+    block(45+i,Math.min(y,previous),1,Math.abs(y-previous)+1);
+  });
+}
+const sg4Palette=['#00ff00','#ffff00','#0000ff','#ff0000','#fff1e0','#00ffff','#ff00ff','#ff8000'];
+const sg4Cells=new Uint8Array(32*16);
+function refreshSg4Cells(){
+  for(let i=0;i<sg4Cells.length;i++){
+    const color=Math.floor(Math.random()*sg4Palette.length);
+    const mask=1+Math.floor(Math.random()*15);
+    sg4Cells[i]=(color<<4)|mask;
+  }
+}
+function drawTileCrawl(){
+  const pixels=ctx.getImageData(0,0,256,192).data;
+  for(let cell=0;cell<sg4Cells.length;cell++){
+    const column=cell%32,row=Math.floor(cell/32);
+    if(column>=4&&column<29&&row<14)continue;
+    const x=column*8,y=row*12;
+    let blank=true;
+    for(let dy=0;dy<12&&blank;dy++){
+      for(let dx=0;dx<8;dx++){
+        const pixel=((y+dy)*256+x+dx)*4;
+        if(pixels[pixel]||pixels[pixel+1]||pixels[pixel+2]){
+          blank=false;
+          break;
+        }
+      }
+    }
+    if(!blank)continue;
+    const tile=sg4Cells[cell],color=sg4Palette[tile>>4];
+    for(let quadrant=0;quadrant<4;quadrant++){
+      if(tile & (8>>quadrant)){
+        rect(x+(quadrant%2)*4,y+Math.floor(quadrant/2)*6,4,6,color);
+      }
+    }
+  }
+}
+function draw(){if(startup){drawStartup();return;}if(boss){drawMeasurements();return;}rect(0,0,256,192,'#000');rect(32,0,200,12);txt(5,0,'MC6847FORGE-WEB    DEMO',true);txt(4,1,'----SOUND---');txt(18,1,'-PARAMETER-');slots.forEach((s,i)=>{if(s.v.some((_,j)=>dirty(s,j)))txt(3,i+2,'*',i===sel);txt(4,i+2,(`[${i+1}] ${s.name}`).padEnd(12),i===sel)});let s=slots[sel],v=s.v,vals=[String(v[0]).padStart(3,'0'),waves[v[1]],String(v[2]).padStart(3,'0'),String(20+v[3]*10).padStart(4,'0'),String(v[4]).padStart(3,'0'),String(v[5]*10).padStart(4,'0'),String(v[6]).padStart(3,'0'),(v[7]>=128?'+':'-')+String(Math.abs(v[7]-128)).padStart(3,'0')];const fullLabels=['ATTACK','WAVEFORM','DECAY','FREQUENCY','LEVEL','TIME','NOISE','SWEP'];labels.forEach((l,i)=>{if(dirty(s,i))txt(17,i+2,'*',p===i);txt(18,i+2,l+vals[i].padStart(5),p===i)});txt(18,10,'[R]ANDOMIZE');rect(36,132,192,36);if(mode==='S')rect(36,132,192,12,'#000');if(mode==='L')rect(36,144,192,12,'#000');if(mode==='O')rect(36,156,192,12,'#000');txt(6,11,'[S]AVE: '+(mode==='S'?entry.padEnd(8,'_'):'________')+'.COD',mode!=='S');txt(6,12,'[L]OAD: ________.COD',mode!=='L');txt(6,13,'[O]UT:  '+(mode==='O'?entry.padEnd(8,'_'):'________')+'.WAV',mode!=='O');const code='CODE:'+v.map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();const codeLine='[C]OD:'+ (mode==='C'?entry.padEnd(16,'_'):code.slice(5));txt(5,14,codeLine,mode==='C');if(displayMode===2){drawTileCrawl();}else if(displayMode!==3){const cells=displayMode===-1?crawlCells:displayMode===0?manualCells:[...('SOUND '+s.name+' . '+fullLabels.map((l,i)=>l+' '+vals[i]).join(' . ')+' . '+code+' . ')].map(ch=>({ch,hot:false}));crawlPath.forEach(([x,y],i)=>{const cell=cells[(crawlOffset+i)%cells.length];txt(x,y,cell.ch,cell.hot);});const rightCrawl=displayMode===0?'** REPORT BUGS ON GITHUB **        ()()()()()()()()      ':code.slice(5)+'   ';for(let y=0;y<15;y++)txt(31,y,rightCrawl[(crawlOffset+y)%rightCrawl.length]);}if(status){rect(32,0,200,12);txt(12,0,status.slice(0,7),true);}}
+function renderSound(v,rate){let dur=Math.max(.01,v[5]/100),a=new Float32Array(Math.ceil(rate*dur)),phase=0;for(let i=0;i<a.length;i++){let t=i/rate,f=Math.max(20,20+v[3]*10+(v[7]-128)*t*12);phase=(phase+f/rate)%1;let n=Math.random()*2-1,w=[Math.sin(phase*2*Math.PI),phase*2-1,phase<.5?1:-1,n][v[1]],env=Math.min(1,t/Math.max(.001,v[0]/1000))*Math.exp(-t/Math.max(.005,v[2]/1000));a[i]=(w*(1-v[6]/63)+n*v[6]/63)*env*v[4]/63*.6}return a}
+function enableAudio(){const Audio=window.AudioContext||window.webkitAudioContext;ac??=new Audio();return ac.resume()}function play(){enableAudio();try{source?.stop()}catch{}let a=renderSound(slots[sel].v,ac.sampleRate),buf=ac.createBuffer(1,a.length,ac.sampleRate);buf.getChannelData(0).set(a);source=ac.createBufferSource();source.buffer=buf;source.connect(ac.destination);source.start()}
+function exportWav(){if(!entry)return;const rate=44100,a=renderSound(slots[sel].v,rate),b=new ArrayBuffer(44+a.length*2),d=new DataView(b);const str=(o,s)=>{for(let i=0;i<s.length;i++)d.setUint8(o+i,s.charCodeAt(i))};str(0,'RIFF');d.setUint32(4,b.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,rate,true);d.setUint32(28,rate*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);str(36,'data');d.setUint32(40,a.length*2,true);for(let i=0;i<a.length;i++){let x=Math.max(-1,Math.min(1,a[i]));d.setInt16(44+i*2,Math.round(x*(x<0?32768:32767)),true)}const link=document.createElement('a'),url=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));link.href=url;link.download=entry+'.WAV';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);mode='';draw()}
+function change(d,m=1){let v=slots[sel].v;v[p]=p===1?(v[p]+d+4)%4:Math.max(0,Math.min(max[p],v[p]+d*m));draw()}function randomize(){slots[sel].v=max.map(m=>Math.floor(Math.random()*(m+1)));draw()}function save(){let s=slots[sel];if(!entry)return;let a=document.createElement('a'),url=URL.createObjectURL(new Blob([Uint8Array.from(s.v)]));a.href=url;a.download=entry+'.COD';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);s.name=entry;s.base=[...s.v];mode='';draw()}file.oncancel=()=>{mode='';draw()};file.onchange=async()=>{mode='';let f=file.files[0];if(!f){draw();return;}let v=[...new Uint8Array(await f.arrayBuffer())];if(v.length!==8||v.some((n,i)=>n>max[i])){status='BAD COD';draw();return}slots[sel]={name:f.name.replace(/\.cod$/i,'').toUpperCase().slice(0,8),v,base:[...v]};status='';draw();play();file.value=''};function printSpecs(){const report=document.createElement('section');report.id='printSpecs';const h=document.createElement('h1');h.textContent='MC6847FORGE-WEB V1.0 — SOUND SPECIFICATIONS';report.append(h);const table=document.createElement('table');for(const row of [['SOUND','ATTACK ms','WAVE','DECAY ms','FREQ Hz','LEVEL','TIME ms','NOISE','SWEP','COD'],...slots.map(s=>{const v=s.v;return [s.name,v[0],waves[v[1]],v[2],20+v[3]*10,v[4],v[5]*10,v[6],v[7]-128,v.map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()]})]){const tr=table.insertRow();row.forEach(value=>{tr.insertCell().textContent=value})}report.append(table);document.body.append(report);try{window.print()}finally{report.remove()}}let navGroup="sound";function action(k){if(boss)return;if(k==='C'){clearInterval(held);mode='C';entry='';status='';draw();return;}if(k==='O'){mode='O';entry=slots[sel].name.slice(0,8);draw();return;}if(k==='P'){printSpecs();return;}if(/^[1-9]$/.test(k)){sel=+k-1;navGroup="sound"}else if(keys.includes(k)&&k.length===1){p=keys.indexOf(k);navGroup="param"}else if(k==='R')randomize();else if(k==='S'){mode='S';entry=''}else if(k==='L'){mode='L';draw();file.click()}else if(k===' ')play();draw()}
+function cycleCrawl(){displayMode=displayMode===3?-1:displayMode+1;crawlOffset=0;if(displayMode===2)refreshSg4Cells();document.getElementById('crawlMode').textContent=['Welcome','Instructions','Work Mode','SG4 Mode','Professional Mode'][displayMode+1];draw()}document.getElementById('crawlControl').onclick=()=>{cycleCrawl();c.focus({preventScroll:true})};window.onkeydown=e=>{let k=e.key.toUpperCase();if(boss){e.preventDefault();boss=false;clearInterval(held);draw();return}if(startup){if(k==='ENTER'&&e.target?.matches('a[href]'))return;if(!e.repeat&&(k==='ENTER'||k===' ')){e.preventDefault();start.click();}return;}if(e.repeat)return;if(k==='B'&&!mode){boss=true;clearInterval(held);try{source?.stop()}catch{}draw();return}if(mode==='L'){if(k==='ESCAPE'){mode='';draw()}return}if(mode==='C'){e.preventDefault();if(k==='ENTER'){const v=entry.match(/../g)?.map(x=>parseInt(x,16));if(!/^[0-9A-F]{16}$/.test(entry)||v.some((n,i)=>n>max[i])){status='BAD COD';draw();return;}slots[sel].v=v;mode='';status='';draw();play();return;}if(k==='ESCAPE'){mode='';status='';}else if(k==='BACKSPACE'){entry=entry.slice(0,-1);status='';}else if(/^[0-9A-F]$/.test(k)&&entry.length<16){entry+=k;status='';}draw();return;}if(mode==='S'||mode==='O'){e.preventDefault();if(k==='ENTER'){if(mode==='O')exportWav();else save();}else if(k==='ESCAPE')mode='';else if(k==='BACKSPACE')entry=entry.slice(0,-1);else if(/^[A-Z0-9_]$/.test(k)&&entry.length<8)entry+=k;draw();return}if(k==='X'){cycleCrawl();return}if(k==='ARROWLEFT'||k==='ARROWRIGHT'){e.preventDefault();let d=k==='ARROWRIGHT'?1:-1;if(navGroup==='sound')sel=(sel+d+slots.length)%slots.length;else p=(p+d+keys.length)%keys.length;draw();return}if(k==='ARROWUP'||k==='ARROWDOWN'){e.preventDefault();let d=k==='ARROWUP'?1:-1,t=performance.now();change(d);clearInterval(held);held=setInterval(()=>{let elapsed=performance.now()-t;if(elapsed>=500)change(d,elapsed>=3000?10:elapsed>=1500?5:1)},100)}else{if(k===' ')e.preventDefault();action(k)}};window.onkeyup=()=>clearInterval(held);window.onblur=()=>clearInterval(held);window.addEventListener('click',e=>{if(!boss)return;e.preventDefault();e.stopImmediatePropagation();boss=false;draw()},true);c.onclick=e=>{if(startup||boss||mode==='C')return;let b=c.getBoundingClientRect(),x=Math.floor((e.clientX-b.left)*32/b.width),y=Math.floor((e.clientY-b.top)*16/b.height);if(y>=2&&y<=10){if(x>=3&&x<17){sel=y-2;navGroup="sound"}else if(x>=17&&x<31){if(y===10)randomize();else {p=y-2;navGroup="param"}}}else if(y===11)action('S');else if(y===12)action('L');else if(y===13)action('O');else if(y===14)action('C');draw()};start.onclick=async()=>{
+  if(!startup||start.disabled)return;
+  start.disabled=true;
+  try{
+    await enableAudio();
+  }catch{
+    start.textContent='RETRY / ENABLE AUDIO';
+    start.disabled=false;
+    return;
+  }
+  startup=false;
+  sel=0;
+  document.getElementById('controlLegend').hidden=false;
+  c.focus({preventScroll:true});
+  start.textContent='AUDIO ENABLED';
+  draw();
+};draw();setInterval(()=>{if(displayMode>=2)return;crawlOffset++;draw()},333);setInterval(()=>{if(displayMode!==2||startup||boss)return;refreshSg4Cells();draw()},250);</script></html>
